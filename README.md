@@ -77,6 +77,10 @@ To refresh the places, run `npm run places` (it downloads about 650 MB from GeoN
 
 Never edit `css/tokens.css` by hand, and never patch the package inside an app.
 
+## Signing the apps
+
+[`SIGNING.md`](SIGNING.md): one signing key for every app, kept in Termux by [`scripts/dd-signing`](scripts/dd-signing), which sets each app's GitHub secrets, checks each app's releases before it does, and verifies the signed builds.
+
 ## Dependency updates
 
 Updates are done by hand; there is no Renovate or other bot. To move an app to a new tag of this package:

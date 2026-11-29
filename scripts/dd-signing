@@ -1,0 +1,618 @@
+#!/usr/bin/env bash
+# =============================================================================
+# dd-signing: one Android signing key for every Dusk & Dawn app.
+#
+# Runs in Termux on Android (and in bash 4 or later on Linux or macOS). It keeps one
+# PKCS#12 keystore on this device, protected by one password, and puts the
+# same four GitHub Actions secrets on every app's repository:
+#
+#   KEYSTORE_BASE64    the keystore, base64 on one line   (same for every app)
+#   KEYSTORE_PASSWORD  its password                       (same for every app)
+#   KEY_ALIAS          the key's alias, "dusk-dawn"       (same for every app)
+#   KEY_PASSWORD       the key's password                 (same for every app)
+#
+# Each app's release.yml already reads those four names, so a new app needs
+# no new variables: `dd-signing add owner/NewApp` and it signs like the rest.
+#
+# Android only accepts an update signed by the key that signed the installed
+# app. So before it touches a repository, dd-signing downloads its latest
+# released APK and checks who signed it: a repository whose releases carry a
+# different key is left alone. Bring an existing key in with `import`, and
+# every app keeps updating.
+#
+#   dd-signing setup                      install what it needs, sign in to GitHub
+#   dd-signing init                       make a new shared key
+#   dd-signing import FILE [ALIAS]        use an existing .p12 or .jks key instead
+#   dd-signing add OWNER/REPO...          sign these apps with it: secrets, then checks
+#   dd-signing sync                       put the secrets on every added app again
+#   dd-signing status                     each app: secrets set? releases signed with this key?
+#   dd-signing verify OWNER/REPO [--build]  check one app; --build also runs its
+#                                         Release workflow and checks the signed APK
+#   dd-signing rerun OWNER/REPO           re-run its last failed Release, then check it
+#   dd-signing release OWNER/REPO vX.Y.Z  tag the default branch, wait for the draft
+#                                         release, and check its APK
+#   dd-signing local PATH                 write android/keystore.properties in a clone
+#   dd-signing backup                     copy the keystore to shared storage
+#   dd-signing info                       the key's fingerprint and the app list
+#
+# The password is asked for once per run (or read from DD_SIGNING_PASSWORD)
+# and is only ever handed to openssl, keytool and gh on standard input or
+# through the environment, never on a command line.
+# =============================================================================
+set -euo pipefail
+
+VERSION=1
+HOME_DIR="${DD_SIGNING_HOME:-${XDG_CONFIG_HOME:-$HOME/.config}/dusk-dawn-signing}"
+KEYSTORE="$HOME_DIR/release.p12"
+APPS="$HOME_DIR/apps"
+ALIAS_FILE="$HOME_DIR/alias"
+WORKFLOW="${DD_SIGNING_WORKFLOW:-release.yml}"
+SECRETS=(KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD)
+DEFAULT_ALIAS="dusk-dawn"
+
+# ---------- output ----------
+
+if [ -t 1 ]; then
+  B=$'\e[1m' DIM=$'\e[2m' OK=$'\e[32m' WARN=$'\e[33m' ERR=$'\e[31m' R=$'\e[0m'
+else
+  B='' DIM='' OK='' WARN='' ERR='' R=''
+fi
+say() { printf '%s\n' "$*"; }
+step() { printf '%s==>%s %s\n' "$B" "$R" "$*"; }
+pass() { printf '  %s✓%s %s\n' "$OK" "$R" "$*"; }
+warn() { printf '  %s!%s %s\n' "$WARN" "$R" "$*" >&2; }
+fail() { printf '  %s✗%s %s\n' "$ERR" "$R" "$*" >&2; }
+die() {
+  printf '%serror:%s %s\n' "$ERR" "$R" "$*" >&2
+  exit 1
+}
+
+# ---------- helpers ----------
+
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/dd-signing.XXXXXX")"
+trap 'rm -rf "$TMP"' EXIT
+
+need() {
+  local cmd
+  for cmd in "$@"; do
+    command -v "$cmd" >/dev/null 2>&1 || die "'$cmd' is missing. Run: dd-signing setup"
+  done
+}
+
+is_termux() { [ -n "${TERMUX_VERSION:-}" ] || [ -d /data/data/com.termux ]; }
+
+check_repo() {
+  [[ "$1" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "'$1' isn't OWNER/REPO (for example not-mehul/Habitual)."
+}
+
+alias_name() {
+  if [ -s "$ALIAS_FILE" ]; then cat "$ALIAS_FILE"; else printf '%s' "$DEFAULT_ALIAS"; fi
+}
+
+have_key() {
+  [ -s "$KEYSTORE" ] || die "No shared key yet. Make one with 'dd-signing init', or bring yours with 'dd-signing import FILE'."
+}
+
+# openssl 3 reads the old RC2/3DES PKCS#12 files only with -legacy.
+p12() {
+  if openssl pkcs12 "$@" 2>/dev/null; then return 0; fi
+  openssl pkcs12 -legacy "$@" 2>/dev/null
+}
+
+# Asks for the password once per run, and checks it against the keystore.
+password() {
+  if [ -n "${DD_PASS:-}" ]; then return; fi
+  if [ -n "${DD_SIGNING_PASSWORD:-}" ]; then
+    DD_PASS="$DD_SIGNING_PASSWORD"
+  else
+    [ -t 0 ] || die "No terminal to ask for the password: set DD_SIGNING_PASSWORD."
+    read -rsp "Keystore password: " DD_PASS
+    echo
+  fi
+  export DD_PASS
+  if [ -s "$KEYSTORE" ]; then
+    p12 -in "$KEYSTORE" -passin env:DD_PASS -nokeys -noout || die "That password doesn't open $KEYSTORE."
+  fi
+}
+
+new_password() {
+  local again
+  if [ -n "${DD_SIGNING_PASSWORD:-}" ]; then
+    DD_PASS="$DD_SIGNING_PASSWORD"
+  else
+    while :; do
+      read -rsp "New keystore password (at least 8 characters): " DD_PASS
+      echo
+      [ "${#DD_PASS}" -ge 8 ] || {
+        warn "Too short."
+        continue
+      }
+      read -rsp "Again: " again
+      echo
+      [ "$DD_PASS" = "$again" ] && break
+      warn "They don't match."
+    done
+  fi
+  export DD_PASS
+}
+
+# The SHA-256 of the signing certificate, lower-case hex, as apksigner prints it.
+fingerprint() {
+  p12 -in "$KEYSTORE" -passin env:DD_PASS -nokeys -clcerts |
+    openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//; s/://g' | tr 'A-F' 'a-f'
+}
+
+apk_signers() {
+  # "Signer #1 certificate SHA-256 digest: 3f…" → 3f…
+  apksigner verify --print-certs "$1" 2>/dev/null | sed -n 's/.*certificate SHA-256 digest: //p' | tr 'A-F' 'a-f'
+}
+
+# Checks one APK against the shared key: 0 same key, 1 another key, 2 unsigned, 3 can't tell.
+check_apk() {
+  local apk="$1" ours="$2" signers
+  command -v apksigner >/dev/null 2>&1 || return 3
+  signers="$(apk_signers "$apk")"
+  [ -n "$signers" ] || return 2
+  if grep -qx "$ours" <<<"$signers"; then return 0; fi
+  return 1
+}
+
+save_app() {
+  touch "$APPS"
+  grep -qx "$1" "$APPS" || printf '%s\n' "$1" >>"$APPS"
+}
+
+apps() {
+  [ -s "$APPS" ] || die "No apps added yet: dd-signing add OWNER/REPO"
+  grep -v '^\s*$' "$APPS"
+}
+
+# ---------- GitHub ----------
+
+gh_ok() {
+  need gh
+  gh auth status >/dev/null 2>&1 || die "Not signed in to GitHub. Run: gh auth login"
+}
+
+default_branch() { gh repo view "$1" --json defaultBranchRef --jq .defaultBranchRef.name; }
+
+# The newest published release's APK, downloaded to $TMP/<repo>/release; prints its path or nothing.
+latest_release_apk() {
+  local repo="$1" dir="$TMP/${1//\//_}/release" tag
+  tag="$(gh release list -R "$repo" --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty' 2>/dev/null || true)"
+  [ -n "$tag" ] || return 0
+  mkdir -p "$dir"
+  gh release download "$tag" -R "$repo" --pattern '*.apk' -D "$dir" --clobber >/dev/null 2>&1 || return 0
+  find "$dir" -name '*.apk' | head -n 1
+}
+
+# Refuses to give a repository the shared key if what it already ships is signed by another.
+safe_to_sign() {
+  local repo="$1" ours="$2" apk rc=0
+  apk="$(latest_release_apk "$repo")"
+  if [ -z "$apk" ]; then
+    pass "$repo has no released APK yet: nothing to stay compatible with."
+    return 0
+  fi
+  case "$apk" in *-unsigned.apk)
+    pass "$repo's latest release ($(basename "$apk")) is unsigned: nobody can have it installed."
+    return 0
+    ;;
+  esac
+  check_apk "$apk" "$ours" || rc=$?
+  case "$rc" in
+    0) pass "$repo's latest release ($(basename "$apk")) is already signed with this key." ;;
+    2) pass "$repo's latest release ($(basename "$apk")) is unsigned: nobody can have it installed." ;;
+    1)
+      fail "$repo's latest release ($(basename "$apk")) is signed with a different key."
+      say "    Phones that have it installed would refuse an update signed with this one."
+      say "    If that key is the one to keep, bring it in instead: dd-signing import <its .p12/.jks>."
+      say "    If nobody has it installed, run again with --force."
+      return 1
+      ;;
+    3)
+      fail "Can't check who signed $repo's released APK: apksigner is missing (dd-signing setup)."
+      say "    Run again with --force only if you are sure it was signed with this key, or never installed."
+      return 1
+      ;;
+  esac
+}
+
+set_secrets() {
+  local repo="$1"
+  base64 <"$KEYSTORE" | tr -d '\n' | gh secret set KEYSTORE_BASE64 -R "$repo" >/dev/null
+  printf '%s' "$DD_PASS" | gh secret set KEYSTORE_PASSWORD -R "$repo" >/dev/null
+  printf '%s' "$(alias_name)" | gh secret set KEY_ALIAS -R "$repo" >/dev/null
+  # In a PKCS#12 keystore the key's password is the keystore's.
+  printf '%s' "$DD_PASS" | gh secret set KEY_PASSWORD -R "$repo" >/dev/null
+}
+
+# All four secrets present, each updated at or after $1 (ISO time) when given.
+check_secrets() {
+  local repo="$1" since="${2:-}" name at ok=0 listed
+  listed="$(gh secret list -R "$repo" --json name,updatedAt --jq '.[] | "\(.name) \(.updatedAt)"')"
+  for name in "${SECRETS[@]}"; do
+    at="$(awk -v n="$name" '$1 == n { print $2 }' <<<"$listed")"
+    if [ -z "$at" ]; then
+      fail "$name is not set on $repo."
+      ok=1
+    elif [ -n "$since" ] && [[ "$at" < "$since" ]]; then
+      fail "$name on $repo wasn't updated just now (last $at)."
+      ok=1
+    fi
+  done
+  [ "$ok" -eq 0 ] && pass "All four secrets are on $repo."
+  return "$ok"
+}
+
+has_workflow() { gh workflow view "$WORKFLOW" -R "$1" >/dev/null 2>&1; }
+
+# Waits for the newest run of the Release workflow made after $2, prints its id.
+newest_run() {
+  local repo="$1" since="$2" event="${3:-}" id="" tries=0
+  while [ -z "$id" ] && [ "$tries" -lt 30 ]; do
+    sleep 4
+    id="$(gh run list -R "$repo" --workflow "$WORKFLOW" ${event:+--event "$event"} --limit 5 --json databaseId,createdAt \
+      --jq "[.[] | select(.createdAt >= \"$since\")][0].databaseId // empty")"
+    tries=$((tries + 1))
+  done
+  [ -n "$id" ] || die "The Release workflow didn't start on $repo."
+  printf '%s' "$id"
+}
+
+watch_run() {
+  local repo="$1" id="$2"
+  say "    Watching https://github.com/$repo/actions/runs/$id (this takes a few minutes)…"
+  if gh run watch "$id" -R "$repo" --exit-status --interval 20 >/dev/null 2>&1; then
+    pass "The Release workflow passed."
+  else
+    fail "The Release workflow failed: gh run view $id -R $repo --log-failed"
+    return 1
+  fi
+}
+
+# Downloads the run's APK artifact and checks its signer.
+verify_run_apk() {
+  local repo="$1" id="$2" ours="$3" dir="$TMP/${1//\//_}/run-$2" apk rc=0
+  mkdir -p "$dir"
+  gh run download "$id" -R "$repo" -D "$dir" >/dev/null 2>&1 || {
+    fail "No APK artifact on run $id."
+    return 1
+  }
+  apk="$(find "$dir" -name '*.apk' | head -n 1)"
+  [ -n "$apk" ] || {
+    fail "No APK artifact on run $id."
+    return 1
+  }
+  case "$apk" in *-unsigned.apk)
+    fail "The run built $(basename "$apk"): the workflow didn't find the signing secrets."
+    return 1
+    ;;
+  esac
+  check_apk "$apk" "$ours" || rc=$?
+  case "$rc" in
+    0) pass "$(basename "$apk") is signed with the shared key." ;;
+    1) fail "$(basename "$apk") is signed with another key." && return 1 ;;
+    2) fail "$(basename "$apk") isn't signed." && return 1 ;;
+    3) warn "$(basename "$apk") was built signed; install apksigner to check by whom." ;;
+  esac
+}
+
+# ---------- commands ----------
+
+cmd_setup() {
+  step "Installing what dd-signing needs"
+  if is_termux; then
+    pkg update -y
+    pkg install -y openssl-tool 2>/dev/null || pkg install -y openssl
+    pkg install -y gh apksigner coreutils
+  else
+    say "  Not Termux: install openssl, gh (GitHub CLI) and apksigner (Android build-tools) yourself."
+  fi
+  need openssl gh base64
+  if command -v apksigner >/dev/null 2>&1; then pass "apksigner"; else warn "apksigner is missing: signed APKs can't be checked."; fi
+  if gh auth status >/dev/null 2>&1; then
+    pass "Signed in to GitHub."
+  else
+    step "Signing in to GitHub (it needs the repo scope, to set Actions secrets)"
+    gh auth login --scopes repo,workflow
+  fi
+  mkdir -p "$HOME_DIR" && chmod 700 "$HOME_DIR"
+  pass "Ready. Next: dd-signing import <your existing key> (or dd-signing init for a new one)."
+}
+
+guard_existing() {
+  if [ -s "$KEYSTORE" ] && [ "${FORCE:-0}" != 1 ]; then
+    die "There is already a shared key at $KEYSTORE. Replacing it would break updates for every app signed with it; use --force only if none are."
+  fi
+}
+
+cmd_init() {
+  need openssl
+  guard_existing
+  local alias="${1:-$DEFAULT_ALIAS}" subject
+  mkdir -p "$HOME_DIR" && chmod 700 "$HOME_DIR"
+  say "This makes a new signing key. ${B}Any app already released with another key needs that key instead:${R} 'dd-signing import'."
+  new_password
+  subject="/CN=${DD_SIGNING_NAME:-Dusk & Dawn}"
+  openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -keyout "$TMP/key.pem" -out "$TMP/cert.pem" -subj "$subject" 2>/dev/null
+  openssl pkcs12 -export -inkey "$TMP/key.pem" -in "$TMP/cert.pem" -name "$alias" -passout env:DD_PASS -out "$KEYSTORE"
+  rm -f "$TMP/key.pem"
+  chmod 600 "$KEYSTORE"
+  printf '%s' "$alias" >"$ALIAS_FILE"
+  pass "Made $KEYSTORE (alias $alias)."
+  pass "Fingerprint: $(fingerprint)"
+  say "  Keep a copy somewhere safe, with its password: dd-signing backup. Lose it and no app can be updated again."
+}
+
+cmd_import() {
+  need openssl
+  guard_existing
+  local file="${1:-}" alias="${2:-$DEFAULT_ALIAS}" old
+  [ -n "$file" ] && [ -s "$file" ] || die "Usage: dd-signing import FILE.p12|FILE.jks [ALIAS]"
+  mkdir -p "$HOME_DIR" && chmod 700 "$HOME_DIR"
+  read -rsp "Password of $(basename "$file"): " old
+  echo
+  export DD_OLD="$old"
+  case "$file" in
+    *.jks | *.keystore)
+      need keytool
+      # keytool converts to PKCS#12; the key itself is unchanged, so signatures are too.
+      # A keystore holding several keys: name the one to use with DD_SIGNING_SRC_ALIAS.
+      local pick=()
+      [ -n "${DD_SIGNING_SRC_ALIAS:-}" ] && pick=(-srcalias "$DD_SIGNING_SRC_ALIAS" -srckeypass:env DD_OLD)
+      keytool -importkeystore -noprompt -srckeystore "$file" -srcstoretype JKS -srcstorepass:env DD_OLD "${pick[@]}" \
+        -destkeystore "$TMP/in.p12" -deststoretype PKCS12 -deststorepass:env DD_OLD >"$TMP/keytool.log" 2>&1 ||
+        die "keytool couldn't read $(basename "$file"): $(grep -i error "$TMP/keytool.log" | head -n 1)"
+      file="$TMP/in.p12"
+      ;;
+  esac
+  p12 -in "$file" -passin env:DD_OLD -nokeys -noout || die "That password doesn't open $(basename "$1")."
+  local keys
+  keys="$(p12 -in "$file" -passin env:DD_OLD -nocerts -nodes | grep -c 'BEGIN PRIVATE KEY' || true)"
+  [ "$keys" -eq 1 ] || die "$(basename "$1") holds $keys keys. Name the one that signed your apps: DD_SIGNING_SRC_ALIAS=<alias> dd-signing import $1"
+  say "Choose the shared password (Enter keeps this one)."
+  read -rsp "Shared password: " DD_PASS
+  echo
+  [ -n "$DD_PASS" ] || DD_PASS="$old"
+  export DD_PASS
+  # Re-written under the shared alias and password: same key and certificate, so every
+  # app it signed keeps updating.
+  p12 -in "$file" -passin env:DD_OLD -nodes >"$TMP/all.pem"
+  openssl pkcs12 -export -in "$TMP/all.pem" -name "$alias" -passout env:DD_PASS -out "$KEYSTORE"
+  rm -f "$TMP/all.pem"
+  chmod 600 "$KEYSTORE"
+  printf '%s' "$alias" >"$ALIAS_FILE"
+  pass "Imported as $KEYSTORE (alias $alias)."
+  pass "Fingerprint: $(fingerprint)"
+  say "  Next: dd-signing add OWNER/REPO for each app (it checks each one's releases first)."
+}
+
+cmd_add() {
+  [ "$#" -gt 0 ] || die "Usage: dd-signing add OWNER/REPO..."
+  gh_ok
+  have_key
+  password
+  local ours repo since failed=0
+  ours="$(fingerprint)"
+  for repo in "$@"; do
+    check_repo "$repo"
+    step "$repo"
+    gh repo view "$repo" --json name >/dev/null 2>&1 || {
+      fail "Can't see $repo (does it exist, and is gh signed in as its owner?)."
+      failed=1
+      continue
+    }
+    if [ "${FORCE:-0}" != 1 ] && ! safe_to_sign "$repo" "$ours"; then
+      failed=1
+      continue
+    fi
+    has_workflow "$repo" || warn "$repo has no .github/workflows/$WORKFLOW: the secrets are set, but nothing uses them yet."
+    since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    sleep 1
+    set_secrets "$repo"
+    if check_secrets "$repo" "$since"; then
+      save_app "$repo"
+      pass "$repo signs with the shared key from its next release."
+    else
+      failed=1
+    fi
+  done
+  return "$failed"
+}
+
+cmd_sync() {
+  local list
+  mapfile -t list < <(apps)
+  cmd_add "${list[@]}"
+}
+
+cmd_status() {
+  gh_ok
+  have_key
+  password
+  local ours repo apk rc
+  ours="$(fingerprint)"
+  say "Shared key ${DIM}$ours${R} (alias $(alias_name))"
+  while read -r repo; do
+    step "$repo"
+    check_secrets "$repo" || true
+    apk="$(latest_release_apk "$repo")"
+    if [ -z "$apk" ]; then
+      say "    No released APK yet."
+      continue
+    fi
+    rc=0
+    check_apk "$apk" "$ours" || rc=$?
+    case "$rc" in
+      0) pass "Latest release $(basename "$apk"): signed with the shared key." ;;
+      1) fail "Latest release $(basename "$apk"): signed with another key." ;;
+      2) warn "Latest release $(basename "$apk"): unsigned." ;;
+      3) warn "Latest release $(basename "$apk"): can't check without apksigner." ;;
+    esac
+  done < <(apps)
+}
+
+cmd_verify() {
+  gh_ok
+  have_key
+  password
+  local repo="${1:-}" build="${2:-}" ours branch since id
+  check_repo "$repo"
+  ours="$(fingerprint)"
+  step "Verifying $repo"
+  check_secrets "$repo"
+  safe_to_sign "$repo" "$ours"
+  [ "$build" = "--build" ] || return 0
+  has_workflow "$repo" || die "$repo has no .github/workflows/$WORKFLOW."
+  branch="$(default_branch "$repo")"
+  since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  # A run started by hand builds and signs the APK as a build artifact; it makes no release.
+  gh workflow run "$WORKFLOW" -R "$repo" --ref "$branch" >/dev/null
+  pass "Started a test build of $branch."
+  id="$(newest_run "$repo" "$since" workflow_dispatch)"
+  watch_run "$repo" "$id"
+  verify_run_apk "$repo" "$id" "$ours"
+}
+
+cmd_rerun() {
+  gh_ok
+  have_key
+  password
+  local repo="${1:-}" ours id tag apk rc=0
+  check_repo "$repo"
+  ours="$(fingerprint)"
+  check_secrets "$repo"
+  id="$(gh run list -R "$repo" --workflow "$WORKFLOW" --status failure --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+  [ -n "$id" ] || die "No failed Release run on $repo."
+  tag="$(gh run view "$id" -R "$repo" --json headBranch --jq .headBranch)"
+  step "Re-running the failed Release for $tag"
+  gh run rerun "$id" -R "$repo" --failed
+  # Give GitHub a moment to start the new attempt before watching it.
+  sleep 10
+  watch_run "$repo" "$id"
+  verify_run_apk "$repo" "$id" "$ours"
+  if gh release view "$tag" -R "$repo" >/dev/null 2>&1; then
+    mkdir -p "$TMP/rel"
+    gh release download "$tag" -R "$repo" --pattern '*.apk' -D "$TMP/rel" --clobber >/dev/null 2>&1 || true
+    apk="$(find "$TMP/rel" -name '*.apk' | head -n 1)"
+    if [ -n "$apk" ]; then
+      check_apk "$apk" "$ours" || rc=$?
+      case "$rc" in
+        0) pass "Release $tag now carries $(basename "$apk"), signed with the shared key." ;;
+        3) warn "Release $tag carries $(basename "$apk"); install apksigner to check its signer." ;;
+        *)
+          fail "Release $tag's $(basename "$apk") isn't signed with the shared key."
+          return 1
+          ;;
+      esac
+    else
+      fail "Release $tag has no APK attached."
+      return 1
+    fi
+  fi
+}
+
+cmd_release() {
+  gh_ok
+  have_key
+  password
+  local repo="${1:-}" tag="${2:-}" ours branch sha since id
+  check_repo "$repo"
+  [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "The tag must be vMAJOR.MINOR.PATCH, like v1.0.0."
+  ours="$(fingerprint)"
+  check_secrets "$repo"
+  safe_to_sign "$repo" "$ours"
+  gh api "repos/$repo/git/refs/tags/$tag" >/dev/null 2>&1 && die "$tag already exists on $repo."
+  branch="$(default_branch "$repo")"
+  sha="$(gh api "repos/$repo/commits/$branch" --jq .sha)"
+  since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  step "Tagging $repo $branch (${sha:0:7}) as $tag"
+  gh api "repos/$repo/git/refs" -f "ref=refs/tags/$tag" -f "sha=$sha" >/dev/null
+  pass "Pushed $tag."
+  id="$(newest_run "$repo" "$since" push)"
+  watch_run "$repo" "$id"
+  verify_run_apk "$repo" "$id" "$ours"
+  pass "Draft release: https://github.com/$repo/releases/tag/$tag (write the notes and publish)."
+}
+
+cmd_local() {
+  have_key
+  local dir="${1:-.}"
+  [ -d "$dir/android" ] || die "$dir has no android/ folder."
+  cat >"$dir/android/keystore.properties" <<EOF
+# Written by dd-signing: the shared Dusk & Dawn key. Never commit this file.
+storeFile=$KEYSTORE
+storePassword=${DD_SIGNING_PASSWORD:-<type the password here>}
+keyAlias=$(alias_name)
+keyPassword=${DD_SIGNING_PASSWORD:-<type the password here>}
+EOF
+  chmod 600 "$dir/android/keystore.properties"
+  pass "Wrote $dir/android/keystore.properties (gitignored in every app)."
+  [ -n "${DD_SIGNING_PASSWORD:-}" ] || say "  Put the password in it, or run with DD_SIGNING_PASSWORD set."
+}
+
+cmd_backup() {
+  have_key
+  local dest="${1:-}"
+  if [ -z "$dest" ]; then
+    if is_termux; then
+      [ -d "$HOME/storage/shared" ] || termux-setup-storage
+      dest="$HOME/storage/shared/Documents/dusk-dawn-signing"
+    else
+      dest="$HOME/dusk-dawn-signing-backup"
+    fi
+  fi
+  mkdir -p "$dest"
+  cp "$KEYSTORE" "$dest/release.p12"
+  alias_name >"$dest/alias.txt"
+  pass "Copied the keystore to $dest/release.p12."
+  say "  It is encrypted with your password. Keep the password somewhere else (a password manager),"
+  say "  and copy this file off the phone too: lose both and no app can be updated again."
+}
+
+cmd_info() {
+  have_key
+  password
+  say "Keystore     $KEYSTORE"
+  say "Alias        $(alias_name)"
+  say "Fingerprint  $(fingerprint)"
+  say "Secrets      ${SECRETS[*]}"
+  say "Apps"
+  if [ -s "$APPS" ]; then sed 's/^/  /' "$APPS"; else say "  (none yet)"; fi
+}
+
+usage() { sed -n '3,/^# =====/p' "$0" | sed '$d; s/^# \{0,1\}//; s/^#$//'; }
+
+main() {
+  FORCE=0
+  local args=() a
+  for a in "$@"; do
+    case "$a" in
+      --force) FORCE=1 ;;
+      --version) say "dd-signing $VERSION" && exit 0 ;;
+      *) args+=("$a") ;;
+    esac
+  done
+  set -- "${args[@]+"${args[@]}"}"
+  local cmd="${1:-help}"
+  [ "$#" -gt 0 ] && shift
+  case "$cmd" in
+    setup) cmd_setup ;;
+    init) cmd_init "$@" ;;
+    import) cmd_import "$@" ;;
+    add) cmd_add "$@" ;;
+    sync) cmd_sync ;;
+    status) cmd_status ;;
+    verify) cmd_verify "$@" ;;
+    rerun) cmd_rerun "$@" ;;
+    release) cmd_release "$@" ;;
+    local) cmd_local "$@" ;;
+    backup) cmd_backup "$@" ;;
+    info) cmd_info ;;
+    help | -h | --help) usage ;;
+    *) die "Unknown command '$cmd'. Run: dd-signing help" ;;
+  esac
+}
+
+main "$@"
