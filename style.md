@@ -1,6 +1,6 @@
 # Editorial Dusk & Dawn
 
-The shared design system for **Waymark**, **BookShelf**, **Ledger**, **Rosetta** and **Mise**, and for any app that joins them. Every app gets it from one package, [`dusk-dawn`](https://github.com/not-mehul/dusk-dawn) (§18).
+The shared design system for **Waymark**, **BookShelf**, **Ledger**, **Rosetta**, **Mise** and **Habitual**, and for any app that joins them. Every app gets it from one package, [`dusk-dawn`](https://github.com/not-mehul/dusk-dawn) (§18).
 
 One design language, two themes. **Dusk** is the dark theme: serif display type over a near-black surface with ambient amber and sage glows, like a late-night reading room. **Dawn** is the light theme: the same type and structure on warm paper cream, like a sunlit study rather than a sterile dashboard.
 
@@ -430,7 +430,7 @@ Top-level and in-screen navigation. **One pattern in all three apps**, replacing
 
 #### 8.5.1 Icon tabs (top-level sections on a phone)
 
-The tab rail with a Lucide icon over each word, for an app's **top-level sections** when they are three to five and must all stay in view. `IconTabs` in this package; BookShelf, Ledger, Rosetta and Mise use it.
+The tab rail with a Lucide icon over each word, for an app's **top-level sections** when they are three to five and must all stay in view. `IconTabs` in this package; BookShelf, Ledger, Rosetta, Mise and Habitual use it.
 
 - The tabs **share the width evenly** (a grid of equal columns), so none is pushed off the edge, even with the phone's text size turned up. The word ellipsises before it ever scrolls.
 - Each tab is at least 56px tall: a 22px icon (1.5 stroke, §9) over the word in mono caps at 0.625rem, tracked 0.08em.
@@ -773,7 +773,7 @@ Every app answers a URL scheme named after itself, and hands work to a sibling t
 
 **Shape.** `<app>://<action>?<param>=<value>&…&source=<sender>`.
 
-- The scheme is the app's name in lower case: `waymark`, `bookshelf`, `ledger`, `rosetta`, `mise`. A new app takes its own name and joins `APPS` in `links.ts`.
+- The scheme is the app's name in lower case: `waymark`, `bookshelf`, `ledger`, `rosetta`, `mise`, `habitual`. A new app takes its own name and joins `APPS` in `links.ts`.
 - The action is a lower-case verb in the host position. Parameters are URL-encoded. Dates are `YYYY-MM-DD`, fractions are `0`–`1`, countries are ISO 3166-1 alpha-2 codes.
 - Every link carries `source=<sending app>`.
 - Actions and parameters are only ever added, never renamed or repurposed, because an older copy of a sibling may still send the old link.
@@ -789,6 +789,7 @@ Every app answers a URL scheme named after itself, and hands work to a sibling t
 | `rosetta://open?id=` or `?title=` | Opens that document, if it is in the library |
 | `mise://open?id=` | Opens that recipe, if it is on the phone |
 | `mise://import?url=` | Reads the recipe at that page and opens the review screen; nothing is saved until the person presses *Save recipe* |
+| `habitual://open` | Brings Habitual to the front (it answers no other action yet) |
 
 **Receiving.**
 
@@ -887,6 +888,10 @@ Every app answers a URL scheme named after itself, and hands work to a sibling t
 - New shared components: `LoadingIndicator` (§8.20) and `WavyProgress` (§8.21). The connected segmented control, pill switch and theme toggle, celebration toast, and the drifting empty-state icon.
 - Delight and easter eggs (§11.3): `celebrate`, `play`, `konami`, `secretTaps`, `longPress`, `countUp`, `createEggs`, the Expressive shape set (`SHAPES`, `shapeClipPath`), and `.dd-stagger`, `.dd-pressable`, `.dd-lift`.
 - Principle 6 changes from "nothing bounces" to springs, and principle 8 (leave something to find) is new.
+
+**Added after 3.4.0 (Habitual)**
+
+- Habitual, a life-upkeep app that turns chores into a long progression, joins the suite. It answers `habitual://open` and joins `APPS` and `LINK_ACTIONS` in `links.ts` (§14.1); the other apps' copies of `links.ts` take the same change, and their manifests declare the `habitual` scheme, when they next move. No token or component changes.
 
 **Changed in 3.4.0**
 

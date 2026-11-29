@@ -1,6 +1,6 @@
 <h1 align="center">dusk-dawn</h1>
 
-<p align="center"><em>Editorial Dusk &amp; Dawn, the design system behind five apps.</em></p>
+<p align="center"><em>Editorial Dusk &amp; Dawn, the design system behind six apps.</em></p>
 
 <p align="center">
   Svelte 5 package&nbsp;·&nbsp;<a href="https://github.com/not-mehul/dusk-dawn/releases/latest">Latest release</a>&nbsp;·&nbsp;MIT&nbsp;·&nbsp;Created by <strong>Mehul Sen</strong>
@@ -8,7 +8,7 @@
 
 ---
 
-**Editorial Dusk & Dawn**, Material 3 Expressive edition: the design system shared by Waymark, BookShelf, Ledger, Rosetta and Mise, as one package. The full spec is [`style.md`](style.md); §18 covers this package.
+**Editorial Dusk & Dawn**, Material 3 Expressive edition: the design system shared by Waymark, BookShelf, Ledger, Rosetta, Mise and Habitual, as one package. The full spec is [`style.md`](style.md); §18 covers this package.
 
 ## What's in it
 
@@ -99,6 +99,7 @@ Every app below installs this package at a tag and takes its tokens, fonts, comp
 | [Ledger](https://github.com/not-mehul/Ledger) | A record of cities, scored on what matters to you |
 | [Rosetta](https://github.com/not-mehul/Rosetta) | A quiet library and reader for books, papers and notes |
 | [Mise](https://github.com/not-mehul/Mise) | Recipes from anywhere, cooked one step at a time |
+| [Habitual](https://github.com/not-mehul/Habitual) | The upkeep of a life, kept as a long game |
 
 ## Credits
 
