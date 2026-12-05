@@ -46,7 +46,7 @@ Each token is defined twice, once per theme, under the same name.
 
 `[data-theme="dark"]` is addressable on its own so that a share card, or any probe element, can read either palette whatever the page theme is.
 
-**The theme preference has three states: System, Dusk and Dawn.** System follows `prefers-color-scheme` and keeps following it live. The header toggle is binary: tapping it while on System picks whichever side the OS is currently showing. Settings offers all three as a segmented control. The choice is stored per app, and new installs start on System.
+**The theme preference has three states: System, Dusk and Dawn.** System follows `prefers-color-scheme` and keeps following it live. Settings → Appearance offers all three as a segmented control; the header carries no theme control (§8.8). Where a screen does offer the `ThemeToggle` (§8.9), it is binary: tapping it while on System picks whichever side the OS is currently showing. The choice is stored per app, and new installs start on System.
 
 ```ts
 type ThemeMode = 'system' | 'dusk' | 'dawn';
@@ -367,7 +367,7 @@ Surface weights, lightest to densest: `--panel-bg-faint` (tracks, tiles) → `--
 
 There are two list forms. Pick by content, and use the same form for the same content type across apps.
 
-- **Card**: a panel with an optional thumbnail, a serif title, a mono metadata line and at most one trailing figure (score, rating, time). Use for things with a picture or a figure: a book, a city, a stay.
+- **Card**: a panel with an optional thumbnail, a serif title, a mono metadata line and at most one trailing figure (score, rating, time). Use for things with a picture or a figure: a book, a city, a stay. A card **is** a panel in its surface: `--panel-bg`, a 1px `--border-soft` edge and `--corner-lg` (16px) corners, in every app. Build it on `.panel` or give it exactly those three values. Never `--radius` (12px, which is for rows and notices) and never a `--border-faint` edge.
 - **Row**: no panel. Rows are separated by `--border-faint` hairlines inside one panel. Use for long homogeneous lists: episodes, timeline items, settings, search results.
 
 A tappable card or row gets `--hover-bg` on hover and press, and gives a little under the finger (`.dd-pressable`). Cards may lift on hover with a fine pointer (`.dd-lift`); rows never do. A trailing chevron (`chevron-right`, `--text-faint`) means it opens a screen. No chevron means it acts in place.
@@ -390,8 +390,10 @@ All buttons share one height (44px minimum touch target, 40px visual on dense de
 | **Secondary** | Transparent, 1px `--text-strong` border and text | Fill `--text-strong`, text `--on-invert` | Equal-weight alternatives |
 | **Muted** | Transparent, 1px `--border`, `--text-dim` text | Text `--text-heading`, border `--text-dim` | Back, Cancel, Skip |
 | **Danger** | Transparent, 1px `--danger` border and text | Fill `--danger`, text `--on-danger` | Delete. Outlined, never filled at rest (Waymark) |
-| **Icon** | No fill or border, `--text-dim` icon | `--text-heading` | Close, overflow, fullscreen |
+| **Icon** | No fill or border, `--text-dim` icon | `--text-heading` | Close, back, more, fullscreen |
 | **FAB** | 56px, `--corner-lg`, `--accent-bright`, `--on-accent` icon, glow plus soft shadow | `--accent-bright-hover`; rounds to `--corner-xl` and the icon turns 90° on hover; a full circle under the finger | The single "add" action of a top-level screen |
+
+**The add action is always the FAB.** A screen that lets the reader add things (a trip, a recipe, a task, a document) does it with the 56px FAB at the bottom right, above the safe area: a plus icon with an `aria-label` that names the thing ("Add trip"). There is no extended or full-width FAB with a word in it, and no "New …" primary button in a section head instead. Where adding has several starting points, the FAB opens choice cards (§8.3), or a long press offers them (Rosetta).
 
 Disabled: `--disabled-bg` fill, `--text-faint` text, no glow, no border colour.
 
@@ -408,13 +410,19 @@ Only one primary button per screen. The FAB counts as that screen's primary.
 | **Status chip** | Mono 0.625rem caps, 1px tinted border, no fill. Sage = done or active, amber = in progress, dim = planned | Reading or watching status, booking state |
 | **Count badge** | Mono 0.625rem, `rgba(amber,0.15)` fill, `--accent-amber` text, pill | Counts on tabs |
 
-### 8.3 Choice cards (Waymark)
+### 8.3 Choice cards
 
-A choice that explains itself: icon, word and one sentence ("Ground: taxis, trains and transfers"). Use it at the top of a form when choosing a kind of thing, which happens once. Use option chips for filters, which happen often. Grid of `minmax(150px, 1fr)`. The selected card gets an `--accent-amber` 1px border and `rgba(amber,0.08)` wash.
+A choice that explains itself: icon, word and one sentence ("Ground: taxis, trains and transfers"). Use it at the top of a form when choosing a kind of thing, which happens once: what to add to the catalogue (BookShelf), where a recipe comes from (Mise), what kind of plan it is (Waymark). Use option chips for filters, which happen often. **Every "what kind?" choice in every app uses these cards**, never a plain list of words.
+
+- `.choice-grid` of `.choice-card` buttons: a grid of `minmax(150px, 1fr)` with a 0.75rem gap, so two sit side by side on a phone and the last odd one spans the row.
+- Each card is a `--panel-bg` surface with a 1px `--border-soft` edge, `--corner-lg`, padding 1rem, at least 96px tall: a 20px Lucide icon in `--accent-amber`, the word in the serif at 1.125rem in `--text-heading` (`.choice-card-title`), and one sentence in the serif italic body small in `--text-dim` (`.choice-card-text`).
+- Hover and press: `--hover-bg`, and the card gives under the finger (`.dd-pressable`). A card that is a selection rather than a way forward is `aria-pressed`: the selected card gets an `--accent-amber` 1px border and `rgba(amber,0.08)` wash.
 
 ### 8.4 Segmented control
 
 A Material 3 Expressive **connected button group**: a `--corner-lg-plus` track with 1px `--border` over `--panel-bg-faint`; inner segments have `--corner-xs` corners and the two ends are round. Inactive options are `--text-muted`, with `--hover-bg` on hover. **The active option is `--accent-bright` with `--on-accent` text and weight 500, and morphs into a pill**, never `--text-strong` as a fill. Use it for two to four short, mutually exclusive options, such as a sort order or the theme setting. Past four options, use a tab rail or a picker.
+
+**Full width** (`.segmented.full`, with `use:fitSegments`). In a settings row, a field or a narrow column the control takes the whole width and its segments share it evenly. When a segment's word no longer fits on one line (a narrow phone, a long translation, the phone's text size turned up), the control becomes a **two-column grid** (`.is-wrapped`, set by `fitSegments`): segments keep `--corner-md` corners, the chosen one still a pill, and a last odd segment spans both columns. Words are never clipped or ellipsised, and the control never scrolls sideways (Rosetta). No app writes its own full-width variant.
 
 ### 8.5 Tab rail (Waymark and BookShelf)
 
@@ -446,6 +454,7 @@ The tab rail with a Lucide icon over each word, for an app's **top-level section
 - Choosing a tab opens its word on the default spatial spring while the old one closes, and the 3px rule runs under the icon and word as they open. Under reduced motion it simply changes.
 - The word is always in the tab, only clipped, so every tab keeps its accessible name, and the count stays on the icon's corner.
 - Use it only where each icon is unmistakable. Top-level sections keep words under every icon (§8.5.1).
+- In-screen views (a trip's Timeline · Ideas · People · Costs, a settings screen's sections) use `IconTabs` too, in this compact form or with every word. **Never icon-only tabs** named only by a tooltip, and never an app's own fork of the component: the package's `.icon-tabs` styles apply to every element with that class.
 
 ### 8.6 Inputs
 
@@ -457,7 +466,13 @@ The tab rail with a Lucide icon over each word, for an app's **top-level section
 - Error: border `--danger`, message below in `--danger` body small, `aria-describedby` to the message.
 - Never browser-default styling, and never a control that opens the system's own picker. Choices use `Select` (§8.6.1), clock times use `TimeField`, checkboxes use `.check` and sliders use `.range`. A bare `<select>`, `<input type="time">` or `<input type="date">` opens Android's Material picker, which belongs to neither theme.
 
+**Search field** (`.search-field`). Every search or filter box, in every app, is a `<label class="search-field">` around a 16px Lucide `search` icon and an `.input` of `type="search"`. The icon sits 0.875rem in from the left, in `--text-dim`, and ignores the pointer; the text starts 2.5rem in. The label carries a visually hidden name, and the placeholder names what is searched ("Title, author or #tag", "Search tasks"), not just "Filter…". Escape clears it. It is never a plain input with only a placeholder (Habitual, Rosetta).
+
 **Pickers** (Waymark). Date, time, month and zone fields are tappable fields shaped exactly like a text input (same height, border and padding) that open a picker modal. Calendars and clocks share one six-wide grid. A picker never changes a value unless the reader presses Choose. The clock is shared as `TimeField` (a `"HH:MM"` value, times shown in the reader's locale, its words passed in for other languages).
+
+**The picker field's face is the same in every app.** A `.picker-field` button: the kind's 16px Lucide icon first (`calendar` for a day or a month, `clock` for a time) in `--text-dim`, then the value in mono (`.picker-value`), then an optional dim mono aside such as the year (`.picker-aside`). Empty, it shows a serif italic `--text-faint` placeholder (`.picker-placeholder`, "Choose a date"). The icon never trails the value and is never left out, so a date field reads as a date field before it is tapped.
+
+**Number stepper** (Habitual; `Stepper` in this package, `.stepper`). For a small whole number the reader nudges: servings, an XP goal, a count. A framed pill (`--input-bg`, 1px `--border`, `--corner-full`, 2px inside) holding a 44px icon button with the Lucide `minus` icon, the value in the serif at 1.25rem in `--text-heading` with tabular figures and an optional mono unit in `--text-dim` (`.stepper-value`, `.stepper-unit`), and a 44px `plus` button. A button at its bound is disabled in `--text-faint`. The value is an `<output>` that announces its changes, and the group is labelled. Never loose icon buttons around a bare number, and never typed "−" and "+" characters in place of the icons.
 
 **Checkbox** (`.check` on `<input type="checkbox">`). A 20px box with a 1.5px `--text-dim` border on `--input-bg`, `--corner-xs`. Checked: `--accent-bright` fill with an `--on-accent` tick that springs in, and the corners round to `--corner-sm`. The row or label around it is the 44px target.
 
@@ -484,8 +499,8 @@ Use it for five or more choices, or choices with long names. For two to four sho
 For creating anything with more than four fields: a city entry, a book, a booking.
 
 - One question per screen, asked plainly as a serif heading ("Where did you stay?"), with no field label under it.
-- A progress rail at the top: one 4px pill segment per step, springing to its colour, `--accent-amber` up to the current step, `--chart-track` after. Segments are tappable to go back. No "2 of 4" text.
-- A footer with Back (muted) on the left and Next (primary) on the right, equal width. The last step's forward action commits ("Save").
+- A progress rail at the top (`.step-rail` of `.step-seg` buttons, Habitual's): one 4px pill segment per step with a 0.5rem gap, springing to its colour, `--accent-amber` up to and including the current step (`.is-done`), `--chart-track` after. Segments before the current one are tappable to go back, each inside a 24px target; later ones are not. No "2 of 4" text, and never a hairline in place of the pills.
+- A footer (`.btn-row`) with Back or Cancel (muted) on the left and Next (primary) on the right, **equal width**, each taking half the row. The last step's forward action commits ("Save").
 - Answers live in the flow's state and survive going back and forth. Dismissing saves nothing.
 - Editing an existing item uses a single scrolling form with the same fields, not a step flow.
 
@@ -493,17 +508,26 @@ For creating anything with more than four fields: a city entry, a book, a bookin
 
 One line: back control, title and at most one action, on a shared baseline.
 
-- **Top-level screen**: an eyebrow (section label style, the app's name or the date), the page title (serif, with one italic amber word if it has one), an optional tagline, and the theme toggle at the right.
+- **Top-level screen**: the same four parts in every app.
+  - **Eyebrow** (`.eyebrow`): today's date, **day first**: "Saturday 5 December", the weekday, the day and the month written out, never the year, in the reader's language. Format it with `eyebrowDate()` from this package so no app writes its own. Never the app's name, a short month ("Dec 5") or a greeting.
+  - **Page title**: the app's name, **the whole name in italic `--accent-amber`** (`<h1 class="t-page-title"><em>Ledger</em></h1>`): an app name is one word, so the whole name is the italic word. Never half the name in italic, and never an upright name.
+  - An optional tagline, one line in `.t-tagline`.
+  - **One action on the right: the Settings gear** (`settings` icon in an icon button, labelled "Settings"), which opens the Settings screen (§8.17). Nothing else sits there: the theme is chosen in Settings → Appearance, and other screens (stats, a queue) are tabs or sit in the "More" menu (§8.24).
 - **Secondary screen**: back chevron, card-title-size serif title, and one icon action. No eyebrow and no explanatory paragraph. Explanations go next to the control they explain.
-- **Compact header**: for top-level sections after the first, and for secondary screens, once the full header has been seen. One line at least 48px tall (`.screen-header`): an optional back button (`.screen-header-back`, an icon button), the title at 1.5rem in the serif with its italic word in `--accent-amber` (`.screen-header-title`), and up to two icon actions on the right (`.screen-header-actions`). The first section keeps the full header with its eyebrow and tagline, so the app still opens on its title page.
+- **Back is always a chevron**: the Lucide `chevron-left` in an icon button labelled "Back", at the start of the line. Never `arrow-left`, in a screen header, a sheet, a step or a reader. The chevron mirrors the `chevron-right` that marks a row which opens a screen.
+- **Compact header**: for top-level sections after the first, and for secondary screens, once the full header has been seen. One line at least 48px tall (`.screen-header`): an optional back button (`.screen-header-back`, an icon button), the title at 1.5rem in the serif (`.screen-header-title`): on a top-level section the app's name, wholly in italic `--accent-amber` as in the full header; on a secondary screen its plain title ("Settings"), and up to two icon actions on the right (`.screen-header-actions`). The first section keeps the full header with its eyebrow and tagline, so the app still opens on its title page.
 
 ### 8.9 Theme toggle
 
 A pill track (`--input-bg`, 1px `--border`) holding a moon and a sun, with a round sliding `--accent-bright` knob and a soft glow of the same colour. The icon under the knob is `--on-accent` (8:1 or better in both themes), the other is `--text-dim`. The knob moves on the fast spatial spring and squashes slightly under the finger; the sun's rays turn 90° as Dawn arrives and the moon tips as Dusk does. `role="switch"`, operable by Space and Enter, with `aria-checked` showing Dawn. Geometry is derived from three numbers (track, knob and inset), so each icon sits exactly under the knob. The track is 60×32px, and an invisible margin around it makes the touch target 64×46px (§14).
 
+It is **not** a header control: the top-level header's one action is the Settings gear (§8.8), and the theme is chosen in Settings → Appearance with the System · Dusk · Dawn segmented control (§8.17). Keep `ThemeToggle` for a quick switch inside a screen that needs one, such as a reader.
+
 ### 8.10 Modal
 
-Use it for focused tasks and confirmations that need attention: pickers, confirm dialogs, share previews, details on desktop.
+Use it for focused tasks and confirmations that need attention: pickers, confirm dialogs, the "More" menu (§8.24), share previews, details on desktop.
+
+**Modal or sheet, on a phone.** The choice is by what the dialog holds, and it is the same in every app: a **sheet** (§8.11) for forms, filters, long lists and anything that scrolls; a **centred modal** for pickers, confirms and menus, which are short and want an answer. Never turn every dialog into a sheet on a phone: a two-button confirm or a date picker does not belong at the bottom edge.
 
 - Centred card on `--modal-backdrop`. `--modal-bg` fill, 1px `rgba(amber,0.3)` border, `--corner-xl`, max width 560px, padding 1.75rem.
 - Shadow: `0 30px 80px rgba(var(--shadow-rgb), calc(0.7 * var(--shadow-strength))), 0 0 80px rgba(var(--accent-amber-rgb), 0.18), inset 0 1px 0 rgba(var(--cream-rgb), 0.05)`.
@@ -517,11 +541,11 @@ Use it for focused tasks and confirmations that need attention: pickers, confirm
 
 ### 8.11 Sheet (Ledger)
 
-Use it for longer forms, settings and filters on phones.
+Use it for longer forms, filters and long lists on phones (§8.10). Settings is a screen, not a sheet (§8.17).
 
 - Rises from the bottom, full width up to 560px, max height 90dvh, scrolls inside. Opaque `--sheet-bg`, 1px `--border-soft` top border, top corners `--corner-xl`.
 - A 32×4px pill `--border` grab handle centred at the top.
-- Header row: serif italic title on the left, a muted "Close" or a primary "Save" on the right.
+- Header row (`.sheet-head`): the serif italic title (`.sheet-title`) on the left, optional icon actions, and on the right the **close button**: an icon button with the Lucide `x` at 20px, labelled "Close" (`.sheet-close`), exactly as a modal closes. Never a "Close" text button. A form's Save is not in the header: it is the primary button in the sheet's footer (`.sheet-foot`) or its step flow (§8.7).
 - Bottom padding includes the safe-area inset.
 - Entrance: `translateY(100%)` to 0 on the calm spatial spring (a sheet is full width, so it never wobbles). Swipe down or system back dismisses it.
 - At 900px and up, a sheet becomes a modal.
@@ -555,7 +579,7 @@ If tapping the banner fixes the problem ("Notifications are off. Turn on"), the 
 
 There are two kinds. Pick by cause.
 
-- **Nothing here yet** (first run, or a section never used): a panel with a dashed 1px `--border-soft` border and `--corner-xl`, padding `4rem 2rem`, a 40px Lucide icon at 1.25 stroke in `--text-faint` that drifts slowly (6s float, off under reduced motion), a serif italic title in `--text-heading` ("No cities yet"), one serif line in `--text-dim` saying what goes here, and one primary or secondary button to add the first one. (BookShelf)
+- **Nothing here yet** (first run, or a section never used): a panel with a dashed 1px `--border-soft` border and `--corner-xl`, padding `4rem 2rem`, a 40px Lucide icon at 1.25 stroke in `--text-faint` that drifts slowly (6s float, off under reduced motion), a serif italic title in `--text-heading` ("No cities yet"), one serif line in `--text-dim` saying what goes here (never left out), and **exactly one secondary button** to add the first one. (BookShelf) Not a primary: the screen's FAB is already its one primary (§8.1). Not two or three buttons: other ways in (a folder, a guide, a worked example) go behind the FAB's choice cards or long press, or in the "More" menu.
 - **Nothing matches** (a filter or search found nothing): one line in the hint style, centred, with no panel, and a muted "Clear filter" button if a filter caused it. (Waymark)
 
 ### 8.15 Figures
@@ -573,19 +597,19 @@ All three apps render share images (a city card, a year in review, a book, a tri
 - 1080×1350 (4:5) by default, and 1080×1920 for stories.
 - The theme follows the app's current theme. Read the palette from a probe element with `data-theme` set.
 - Gradient surface plus the three glows at twice the opacity, a 1px hairline frame inset 48px in `rgba(amber,0.3)` with `--corner-2xl` corners, and corner brackets.
-- An eyebrow at the top (the app's name and the date), a serif title, and one hero figure.
+- An eyebrow at the top (the app's name and the date, day first as in §8.8), a serif title, and one hero figure.
 - A footer line in the field label style: app name on the left, a short tagline on the right. No URLs and no logos.
 
 ### 8.17 Settings
 
-The same structure in every app, in a sheet on phones:
+The same structure in every app, on **its own screen**: the header's Settings gear (§8.8) opens a secondary screen with the compact header (`.screen-header`: back chevron and the title "Settings"), and the section tabs are hidden while it is open. Not a sheet, and not a tab of its own. Settings is long and some of its rows open screens of their own (People, Edit metrics), which a sheet cannot hold. Back returns to the section it was opened from.
 
 1. **Appearance**: theme (System, Dusk, Dawn segmented), language if available.
 2. **App-specific**: metrics, categories, sources.
 3. **Your data**: backup now, automatic backups, export (CSV, JSON, Markdown, zip), import.
 4. **About**: version, licences, and a footnote in the italic-term pattern.
 
-Each group starts with a section label. Rows are hairline-divided. A row's control goes on the right, and a hint goes under the label.
+Each group is a **section label, then one panel of settings rows** (an `<h2 class="t-section-label">` followed by a `<div class="panel settings-group">` of `.settings-row`s; Habitual, Waymark). Never a large serif heading inside the panel, and never rows loose on the page without a panel. Rows are hairline-divided. A row's control goes on the right, and a hint goes under the label. The theme row is a settings row with the System · Dusk · Dawn segmented control on its right; at large text it drops under the title (`.settings-row` wraps).
 
 **Settings rows** (`.settings-group`, `.settings-row`): at least 56px tall, an `--accent-amber` icon (`.settings-row-icon`, 20px), the title in `--text-heading` at 0.9375rem with an optional one-line hint under it (`.settings-row-text`, `.settings-row-title`, `.settings-row-hint`), and on the right a value in mono (`.settings-row-value`), a control, or a chevron (`.settings-row-chevron`) when the row opens something. A row that opens something is a `<button>`. A hint is a short phrase that may wrap, never cut off mid-word; anything longer goes in a hint paragraph under the group, or on the screen the row opens. Each group has at most one primary button, for the action people come for ("Back up now").
 
@@ -620,6 +644,17 @@ For a long form whose one forward action would otherwise sit at the bottom of se
 
 For a card's own actions when there are three or four of them (edit, share, compare, delete). Each is an icon over its word in the icon-tab type (mono caps, 0.6875rem, tracked 0.08em), sharing the row's width evenly (`.icon-actions`), at least 56px tall. Inactive actions are `--text-dim`, `--text-heading` on hover; a pressed toggle is `--accent-amber` (`aria-pressed`); a destructive one is `--danger` (`.is-danger`). Words, not bare icons, because a card's actions are not as familiar as an app's sections.
 
+### 8.24 "More" menu
+
+Where a screen has more actions than its one header action (share, print, archive, delete, and the views that don't earn a tab), they live in **one "More" menu, the same in every app** (Waymark's trip menu).
+
+- The trigger is an icon button with the Lucide **`menu`** icon (≡), labelled "More", the last action in the screen header, or the trailing control on a card or list toolbar. Never a ⋮ (`ellipsis-vertical`) in one app and ≡ in another.
+- It opens a **centred modal** (§8.10), whatever the width: the thing's name as the modal title, then groups, each with a section label (`.t-section-label`).
+- **Tiles** (`.menu-tiles` of `.menu-tile`) for quick, parallel actions such as Send, Code, Calendar, Print, Map: a grid of `minmax(4.25rem, 1fr)`, so four sit in a row on a phone and fewer as the text grows. Each tile is at least 72px tall: a 20px icon in `--accent-amber` over its word in body small `--text-body`, on `--chip-bg` with a 1px `--border-soft` edge and `--corner-md`, `--chip-bg-hover` on hover, giving under the finger.
+- **Rows** (`.menu-list` of `.menu-row`) for settings and actions that open something or change the thing: a 20px icon in `--text-dim`, the title in body small `--text-heading`, an optional mono value in `--text-dim` (`.menu-row-value`, "On"), and a trailing `chevron-right` in `--text-faint`. At least 48px tall, hairline-divided. A destructive row (Delete, Remove) is `--danger`, icon and word (`.is-danger`), last, after a hairline.
+- Choosing an action closes the menu and does it, or opens the next screen, sheet or confirm in its place. Escape, a backdrop tap or system back closes it unchanged.
+- A long-press list of actions on a card, a selection's actions and a document's details all use the same rows.
+
 ---
 
 ## 9. Icons
@@ -633,6 +668,22 @@ Lucide (ISC licence), inlined as SVG, with `stroke="currentColor"`, stroke width
 | Banners and list leading icons | 18px |
 | Empty states | 40px at stroke 1.25 |
 | FAB | 22px |
+| Icon buttons in a header, a sheet or a modal (back, close, settings, more) | 20px |
+
+An icon component that takes a size defaults to 16px in every app.
+
+**One glyph per meaning, in every app:**
+
+| Meaning | Lucide icon |
+|---|---|
+| Back | `chevron-left` (never `arrow-left`) |
+| Close a sheet or modal | `x` |
+| Settings | `settings` (the gear) |
+| More actions | `menu` (≡, §8.24) |
+| Add | `plus` |
+| Search | `search` |
+| Opens a screen | `chevron-right`, in `--text-faint` |
+| A date or month field | `calendar` |
 
 The toggle icons use stroke 2.2 so they stay crisp at small sizes. An icon on its own needs an `aria-label`, and an icon next to text is `aria-hidden`.
 
@@ -889,6 +940,22 @@ Every app answers a URL scheme named after itself, and hands work to a sibling t
 - Delight and easter eggs (§11.3): `celebrate`, `play`, `konami`, `secretTaps`, `longPress`, `countUp`, `createEggs`, the Expressive shape set (`SHAPES`, `shapeClipPath`), and `.dd-stagger`, `.dd-pressable`, `.dd-lift`.
 - Principle 6 changes from "nothing bounces" to springs, and principle 8 (leave something to find) is new.
 
+**Changed in 3.5.0 (from the suite's UI consistency review)**
+
+The six apps were compared control by control. Where they had drifted apart, one version is now the rule for all of them, and the package carries it.
+
+- The top-level header (§8.8) is the same in every app: the eyebrow is today's date, day first ("Saturday 5 December", from `eyebrowDate()`); the title is the app's whole name in italic amber; the one action on the right is the Settings gear. The theme toggle leaves the header (§8.9): the theme is chosen in Settings → Appearance.
+- Back is always the `chevron-left`, never an arrow (§8.8, §9), and §9 lists one glyph per meaning.
+- Settings opens as its own screen with the compact header, not a sheet or a tab (§8.17). Each group is a section label over one panel of settings rows; `.panel.settings-group` and wrapping `.settings-row`s are in the package.
+- A sheet closes with an X icon button beside its title, like a modal (§8.11, `.sheet-close`, `.sheet-foot`). On a phone, forms and long lists are sheets, and pickers, confirms and menus are centred modals (§8.10).
+- The "More" menu (§8.24, new): a ≡ button opens a centred modal of tiles and rows (`.menu-tiles`, `.menu-tile`, `.menu-list`, `.menu-row`), from Waymark's trip menu.
+- The add action is always the 56px FAB (§8.1): no extended FAB with a word, no "New …" button in a section head.
+- A card is a panel: 16px corners and a `--border-soft` edge (§7.2), never `--radius`.
+- An empty state has exactly one secondary button and always its line of text (§8.14).
+- New shared controls: the search field with its leading icon (`.search-field`, §8.6), the picker field's face with the icon first and the value in mono (`.picker-value`, `.picker-aside`, `.picker-placeholder`, §8.6, which `TimeField` now wears too), the number stepper (`Stepper`, `.stepper`, §8.6, from Habitual), the step rail (`.step-rail`, `.step-seg`, §8.7, from Habitual), choice cards for every "what kind?" choice (`.choice-grid`, `.choice-card`, §8.3), and the full-width segmented control that wraps into two columns (`.segmented.full`, `fitSegments`, §8.4, from Rosetta).
+- In-screen views use `IconTabs`, never an icon-only fork (§8.5.2).
+- A button's label wraps inside the button rather than running out of its row (`.btn` no longer forces one line). Ledger, Mise and Waymark each did this in their own stylesheet.
+
 **Added after 3.4.0 (Habitual)**
 
 - Habitual, a life-upkeep app that turns chores into a long progression, joins the suite. It answers `habitual://open` and joins `APPS` and `LINK_ACTIONS` in `links.ts` (§14.1); the other apps' copies of `links.ts` take the same change, and their manifests declare the `habitual` scheme, when they next move. No token or component changes.
@@ -980,19 +1047,20 @@ Everything in this document that can be code lives in one package, **`dusk-dawn`
 |---|---|
 | `tokens.json` | Every colour, size, shape, weight, spring, duration and font (§3, §5.1, §6, §11), and the contrast pairs (§15) |
 | `css/tokens.css` | The theme file generated from `tokens.json`, with the Fraunces `@font-face` rules |
-| `css/components.css` | The shared components (§4 to §11): base, glows, panels, buttons, chips, fields, select menu, time picker, checkbox, slider, segmented control, tab rail, icon tabs, sticky tab bar, screen header, modal, sheet, toast, notice, empty states, switch row, settings rows, docked action bar, labelled icon actions, timer chip, step type, loading indicator, wavy progress, delight utilities and the Expressive motion |
+| `css/components.css` | The shared components (§4 to §11): base, glows, panels, buttons, chips, fields, search field, picker field, number stepper, select menu, time picker, checkbox, slider, segmented control (with its full-width form), choice cards, step rail, "More" menu, tab rail, icon tabs, sticky tab bar, screen header, modal, sheet, toast, notice, empty states, switch row, settings rows, docked action bar, labelled icon actions, timer chip, step type, loading indicator, wavy progress, delight utilities and the Expressive motion |
 | `fonts/` | Fraunces, normal and italic, with its licence (§5.1) |
-| `LoadingIndicator`, `Select`, `Switch`, `TabRail`, `ThemeToggle`, `TimeField`, `Toast`, `WavyProgress` | The Svelte components every app shares (§8.20, §8.6.1, §8.18, §8.5, §8.9, §8.6, §8.12, §8.21), `liftToastAbove` for docked controls (§8.12), and `dismissOverlay` for Android back (§14) |
+| `LoadingIndicator`, `Select`, `Stepper`, `Switch`, `TabRail`, `ThemeToggle`, `TimeField`, `Toast`, `WavyProgress` | The Svelte components every app shares (§8.20, §8.6.1, §8.6, §8.18, §8.5, §8.9, §8.6, §8.12, §8.21), `liftToastAbove` for docked controls (§8.12), `fitSegments` for the full-width segmented control (§8.4), and `dismissOverlay` for Android back (§14) |
+| `eyebrowDate` | The header eyebrow's date, day first (§8.8), from `dusk-dawn` in components or `dusk-dawn/dates` in plain modules |
 | `celebrate`, `play`, `konami`, `secretTaps`, `longPress`, `countUp`, `createEggs`, `shapeClipPath`, `spring` | The Expressive helpers (§6.4, §11), from `dusk-dawn` in components or `dusk-dawn/expressive` in plain modules |
 | `dusk-dawn/places`, `dusk-dawn/places/vite` | The world gazetteer every app with a map uses (§18.4): about 320,000 places from GeoNames, the parser and search, and the Vite plugin that ships the file |
 | `dusk-dawn` command | `check` (contrast), `colours` (no literal colours in an app), `css` and `kotlin` (theme files for other targets) |
 | `style.md` | This document |
 
-Components that depend on an app's own state, such as the modal's overlay stack, stay in the app and follow §8.
+Components that depend on an app's own state, such as the modal's overlay stack, stay in the app and follow §8. An app never defines a class this package defines (`.settings-row`, `.icon-tabs`, `.segmented.full` and the rest): it uses the package's, and adds only spacing in its own names.
 
 ### 18.2 Adopting it in a new app
 
-1. Install it at a tag: `npm install --save-dev github:not-mehul/dusk-dawn#v3.0.0`. Pin a tag, never a branch, so a design change reaches an app only when the app chooses to take it.
+1. Install it at a tag: `npm install --save-dev github:not-mehul/dusk-dawn#v3.5.0`. Pin a tag, never a branch, so a design change reaches an app only when the app chooses to take it.
 2. Import the two stylesheets first, before any of the app's own CSS:
 
    ```css
@@ -1004,7 +1072,7 @@ Components that depend on an app's own state, such as the modal's overlay stack,
 3. Use the shared components from the package rather than writing new ones:
 
    ```ts
-   import { LoadingIndicator, Switch, TabRail, ThemeToggle, Toast, WavyProgress, celebrate, konami } from 'dusk-dawn';
+   import { LoadingIndicator, Select, Stepper, Switch, TabRail, TimeField, Toast, WavyProgress, celebrate, eyebrowDate, fitSegments, konami } from 'dusk-dawn';
    ```
 
 4. Add both checks to the app's scripts, and make CI run them:
