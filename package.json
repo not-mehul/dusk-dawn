@@ -1,6 +1,6 @@
 {
   "name": "dusk-dawn",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "description": "Editorial Dusk & Dawn: the shared design package for Waymark, BookShelf, Ledger, Rosetta, Mise and Habitual. Tokens, Fraunces, shared components, the colour checks and the world places gazetteer.",
   "license": "MIT",
   "type": "module",
@@ -37,6 +37,10 @@
     "./expressive": {
       "types": "./svelte/expressive.d.ts",
       "default": "./svelte/expressive.js"
+    },
+    "./dates": {
+      "types": "./svelte/dates.d.ts",
+      "default": "./svelte/dates.js"
     },
     "./tokens.css": "./css/tokens.css",
     "./components.css": "./css/components.css",

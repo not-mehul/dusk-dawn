@@ -3,6 +3,7 @@
 export { default as IconTabs } from './IconTabs.svelte';
 export { default as LoadingIndicator } from './LoadingIndicator.svelte';
 export { default as Select } from './Select.svelte';
+export { default as Stepper } from './Stepper.svelte';
 export { default as Switch } from './Switch.svelte';
 export { default as TabRail } from './TabRail.svelte';
 export { default as TimeField } from './TimeField.svelte';
@@ -14,3 +15,5 @@ export * from './expressive.js';
 export * from './overlay.js';
 export * from './toast-lift.js';
 export * from './sticky.js';
+export * from './segments.js';
+export * from './dates.js';
