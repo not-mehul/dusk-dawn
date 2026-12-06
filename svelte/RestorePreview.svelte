@@ -38,6 +38,8 @@
     labels: RestoreLabels;
     /** Whether merging is offered. Without it, the only way is Replace. */
     merge?: boolean;
+    /** Whether replacing is offered. Without it (data that syncs, files that can't come back), the only way is Merge. */
+    replace?: boolean;
     mode?: 'merge' | 'replace';
     busy?: boolean;
     onconfirm: (mode: 'merge' | 'replace') => void;
@@ -49,13 +51,14 @@
     rows,
     labels,
     merge = true,
+    replace = true,
     mode = $bindable(merge ? 'merge' : 'replace'),
     busy = false,
     onconfirm,
     oncancel,
   }: Props = $props();
   const uid = $props.id();
-  const chosen = $derived(merge ? mode : 'replace');
+  const chosen = $derived(!merge ? 'replace' : !replace ? 'merge' : mode);
 </script>
 
 <div class="restore-preview">
@@ -78,7 +81,7 @@
       {/each}
     </tbody>
   </table>
-  {#if merge}
+  {#if merge && replace}
     <div class="field">
       <span class="t-field-label" id="{uid}-mode">{labels.mode}</span>
       <div class="segmented full" role="radiogroup" aria-labelledby="{uid}-mode" use:fitSegments>
