@@ -2,6 +2,7 @@
 // and the Expressive helpers (§6.4, §11.3).
 export { default as IconTabs } from './IconTabs.svelte';
 export { default as LoadingIndicator } from './LoadingIndicator.svelte';
+export { default as RestorePreview } from './RestorePreview.svelte';
 export { default as Select } from './Select.svelte';
 export { default as Stepper } from './Stepper.svelte';
 export { default as Switch } from './Switch.svelte';
@@ -11,9 +12,17 @@ export { default as ThemeToggle } from './ThemeToggle.svelte';
 export { default as Toast } from './Toast.svelte';
 export { default as WavyProgress } from './WavyProgress.svelte';
 export type { SelectOption } from './Select.svelte';
+export type { RestoreLabels, RestoreRow } from './RestorePreview.svelte';
 export * from './expressive.js';
 export * from './overlay.js';
 export * from './toast-lift.js';
 export * from './sticky.js';
 export * from './segments.js';
 export * from './dates.js';
+export * from './feel.js';
+export * from './hold.js';
+export * from './sheet.js';
+export * from './transitions.js';
+export * from './motion.js';
+export * from './search.js';
+export * from './reorder.js';

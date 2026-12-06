@@ -7,6 +7,10 @@
   // included, so a toast in the page couldn't be tapped while a modal was open
   // (its Undo, say). While one is open the toast's regions live inside the
   // topmost modal, and go back to their place in the page when it closes.
+  // Over an open sheet the toast rises above the sheet's foot (its Save or
+  // Done), or above the whole sheet when it has none, never over its buttons.
+  import { liftToastAbove } from './toast-lift.js';
+
   interface Props {
     toast: {
       key: number;
@@ -27,6 +31,15 @@
     // Where the toast lives when no modal is open.
     const home = document.createComment('toast');
     layer.before(home);
+    let lifted: Element | null = null;
+    let dropLift: (() => void) | null = null;
+    const liftOver = (target: Element | null) => {
+      if (target === lifted) return;
+      dropLift?.();
+      dropLift = null;
+      lifted = target;
+      if (target instanceof HTMLElement) dropLift = liftToastAbove(target);
+    };
     const place = () => {
       const modals = [...document.querySelectorAll('dialog[open]')].filter((d) => d.matches(':modal'));
       // Nested modals come later in the document than the one they open from.
@@ -36,12 +49,18 @@
       } else if (layer.previousSibling !== home) {
         home.after(layer);
       }
+      // Over a sheet, the toast rises above its foot (the committing buttons:
+      // `.sheet-foot`, or any element marked `data-sheet-foot`), or above the
+      // whole sheet when it has none; a dialog that fills the screen has no foot to clear.
+      const sheet = top?.matches('.sheet, .is-sheet') ? top : null;
+      liftOver(sheet ? (sheet.querySelector('.sheet-foot, [data-sheet-foot]') ?? (sheet.matches('.sheet') ? sheet : null)) : null);
     };
     const watch = new MutationObserver(place);
     watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
     place();
     return () => {
       watch.disconnect();
+      liftOver(null);
       home.after(layer);
       home.remove();
     };

@@ -62,6 +62,8 @@ export interface CelebrateOptions {
   glyphs?: string[];
   /** Distance multiplier, 0.5 to 2 (default 1). */
   spread?: number;
+  /** Play the success haptic too (default true). */
+  feel?: boolean;
   /** Milliseconds; defaults to --dur-celebrate. */
   duration?: number;
 }

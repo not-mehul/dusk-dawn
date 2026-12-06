@@ -16,9 +16,10 @@
 - `css/tokens.css`: the theme file generated from `tokens.json`, with the Fraunces `@font-face` rules.
 - `css/components.css`: the shared component styles.
 - `fonts/`: Fraunces, normal and italic (SIL Open Font License).
-- Svelte 5 components: `IconTabs`, `LoadingIndicator`, `Select`, `Stepper`, `Switch`, `TabRail`, `ThemeToggle`, `TimeField`, `Toast` and `WavyProgress`.
+- Svelte 5 components: `IconTabs`, `LoadingIndicator`, `Select`, `Stepper`, `Switch`, `RestorePreview`, `TabRail`, `ThemeToggle`, `TimeField`, `Toast` and `WavyProgress`.
 - Shared classes for the controls every app has (style.md §8): the search field, the picker field, choice cards, the step rail, the full-width segmented control (with `fitSegments`), the "More" menu's tiles and rows, settings rows and the sheet's close button, and `eyebrowDate()` for the header's date.
 - Themed replacements for the controls that would otherwise open Android's own pickers (style.md §8.6): `Select` (a menu in place of `<select>`), `TimeField` (a clock in place of `<input type="time">`), `.check` for checkboxes and `.range` for sliders, with `dismissOverlay()` for Android back.
+- Shared behaviour (style.md §8.10 to §8.27, §11.2 to §11.5): `hold` (press and hold), `sheetDrag` and `dialogOut` (swipe a sheet away, and dialogs that leave with motion), `reorder`, `matchesQuery` and `searchKeys` (one way to search), `navigate` and `reveal` (screen and theme transitions), `axisStage`, `showNew`, `startIconMotion`, and haptics (`setFeel`, `startFeel`, `selectTick`, `tick`, `successTick`).
 - Expressive helpers (style.md §11.3): `celebrate` (confetti in token colours), `play` (one-shot flourishes), `konami`, `secretTaps`, `longPress`, `countUp`, `createEggs` (easter-egg tracking), `shapeClipPath` and `spring`. All of them respect reduced motion.
 - `dusk-dawn/places`: the world gazetteer for apps with a map (style.md §18.4). About 320,000 places from GeoNames (CC BY 4.0): every town of 1,000 people or more and the villages travellers know, every region, and landmarks, islands, mountains, lakes, parks and stations with an English Wikipedia article, each with its time zone, its English and old names, and its names in its own country's languages. `dusk-dawn/places/vite` ships the file with an app.
 - The `dusk-dawn` command: `check` (contrast in both themes), `colours` (no literal colours in an app's source), `css` and `kotlin` (theme files for other targets).
@@ -26,7 +27,7 @@
 ## Using it in an app
 
 ```sh
-npm install --save-dev github:not-mehul/dusk-dawn#v3.5.0
+npm install --save-dev github:not-mehul/dusk-dawn#v3.6.0
 ```
 
 ```css
