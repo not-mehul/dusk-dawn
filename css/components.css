@@ -2438,6 +2438,28 @@ button.step-seg:not(:disabled) {
   animation: fade-out var(--dur-exit) ease-in forwards;
 }
 
+/* A dialog leaving (dialogOut): already closed, so the page under it takes
+   taps, but still drawn in the top layer, with its backdrop, until its exit
+   ends. :where() keeps the app's own sizing and placing in charge; these only
+   stand in for the browser's modal ones, which closing takes away. */
+:where(dialog.leaving) {
+  position: fixed;
+  inset-block: 0;
+  max-width: calc(100% - 6px - 2em);
+  max-height: calc(100% - 6px - 2em);
+  overflow: auto;
+}
+dialog.leaving,
+dialog.leaving::backdrop {
+  pointer-events: none;
+  transition:
+    display var(--dd-leave, 280ms) allow-discrete,
+    overlay var(--dd-leave, 280ms) allow-discrete;
+}
+dialog.leaving::backdrop {
+  opacity: var(--sheet-dim, 1);
+}
+
 /* ─── Tabs on a shared axis (§11.2, motion.js axisStage) ─────── */
 /* The panel slides in a little from the side its tab is on (--from is -1, 0
    or 1) and fades up. If the stage holds a [role=tabpanel], only that moves,

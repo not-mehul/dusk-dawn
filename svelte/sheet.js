@@ -83,27 +83,70 @@ export function sheetDrag(dialog, params) {
 
 /**
  * Svelte out-transition for a dialog: `<dialog class="sheet" out:dialogOut>`.
- * Keep the dialog open until it ends: close it in the component's teardown,
- * not before (and stop the native `cancel`, so Escape goes through onclose).
+ * Close it in the component's teardown as well (stop the native `cancel`, so
+ * Escape goes through onclose). Where the browser can keep a closed dialog
+ * drawn while it leaves (CSS `overlay`), the dialog is closed as the exit
+ * starts, so what is under it takes the next tap at once; it is drawn on top,
+ * without taking touches, until the exit ends (`.leaving`, components.css).
  * @param {HTMLElement} node
  */
 export function dialogOut(node) {
+  // A function, so Svelte asks again each time the dialog leaves (it keeps
+  // what a transition first returns), and a dialog that came back and leaves
+  // again lets go again, from wherever a drag left it.
+  return () => leave(node);
+}
+
+/** @param {HTMLElement} node */
+function leave(node) {
   if (prefersReducedMotion()) return { duration: 0 };
   const sheet = node.matches('.sheet');
   if (sheet && docked()) {
     const dragged = Number(node.dataset.dragged) || 0;
     const dim = Math.max(0.35, 1 - dragged / 320);
+    letGo(node, 280);
     return {
       duration: 280,
       easing: cubicIn,
+      tick: comeBack(node),
       css: (/** @type {number} */ t, /** @type {number} */ u) =>
         `transform: translateY(calc(${(dragged * t).toFixed(1)}px + ${(u * 100).toFixed(2)}%)); --sheet-dim: ${(dim * t).toFixed(3)}`,
     };
   }
+  letGo(node, 200);
   return {
     duration: 200,
     easing: cubicIn,
-    css: (/** @type {number} */ t) => `opacity: ${t.toFixed(3)}${sheet ? `; --sheet-dim: ${t.toFixed(3)}` : ''}`,
+    tick: comeBack(node),
+    css: (/** @type {number} */ t) => `opacity: ${t.toFixed(3)}; --sheet-dim: ${t.toFixed(3)}`,
+  };
+}
+
+const canLinger = () => typeof CSS !== 'undefined' && CSS.supports('overlay', 'auto') && CSS.supports('transition-behavior', 'allow-discrete');
+
+/**
+ * Closes a leaving dialog at once and keeps it drawn for `ms` (see dialogOut).
+ * @param {HTMLElement} node
+ * @param {number} ms
+ */
+function letGo(node, ms) {
+  if (!(node instanceof HTMLDialogElement) || !node.open || !canLinger()) return;
+  node.style.setProperty('--dd-leave', `${ms}ms`);
+  node.classList.add('leaving');
+  node.close();
+}
+
+/**
+ * The dialog wanted back before its exit ended (closed, then opened again at
+ * once): Svelte stops the exit, lifts its `inert` and resets it to the start,
+ * which is the one `tick(1)` that comes with `inert` off. It opens again.
+ * @param {HTMLElement} node
+ */
+function comeBack(node) {
+  return (/** @type {number} */ t) => {
+    if (t !== 1 || node.inert || !node.classList.contains('leaving')) return;
+    node.classList.remove('leaving');
+    if (node instanceof HTMLDialogElement && !node.open) node.showModal();
   };
 }
 

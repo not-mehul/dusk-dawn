@@ -4,9 +4,10 @@ export function sheetDrag(
   params: { onclose: () => void }
 ): { update(next: { onclose: () => void }): void; destroy(): void };
 /** Svelte out-transition for a dialog: a sheet slides down, a centred dialog fades. */
-export function dialogOut(node: HTMLElement): {
+export function dialogOut(node: HTMLElement): () => {
   duration: number;
   easing?: (t: number) => number;
+  tick?: (t: number, u: number) => void;
   css?: (t: number, u: number) => string;
 };
 /** Close a dialog kept in the page, playing the `.closing` exit first. */
