@@ -2473,8 +2473,10 @@ dialog.leaving::backdrop {
   .axis-stage:not(:has(> [role='tabpanel'])),
   .axis-stage > [role='tabpanel'] {
     --axis-distance: 28px;
+    /* backwards, not both: a transform kept after the slide would make the stage
+       the box a FAB or any position: fixed descendant is placed in. */
     animation:
-      axis-in var(--spring-spatial-calm-dur) var(--spring-spatial-calm) both,
+      axis-in var(--spring-spatial-calm-dur) var(--spring-spatial-calm) backwards,
       fade-in var(--spring-effects-default-dur) var(--spring-effects-default) both;
   }
   .axis-stage.axis-small,
