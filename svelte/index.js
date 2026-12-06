@@ -18,7 +18,7 @@ export { fitSegments } from './segments.js';
 export { eyebrowDate } from './dates.js';
 export { selectTick, setFeel, startFeel, successTick, tick } from './feel.js';
 export { HOLD_MS, hold } from './hold.js';
-export { closeDialog, dialogOut, sheetDrag } from './sheet.js';
+export { closeDialog, dialogOut, letGoOf, sheetDrag } from './sheet.js';
 export { navigate, reveal } from './transitions.js';
 export { axisStage, playIcon, showNew, startIconMotion } from './motion.js';
 export { foldText, matchesQuery, queryWords, searchKeys } from './search.js';

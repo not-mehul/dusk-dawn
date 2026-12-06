@@ -144,6 +144,21 @@ function letGo(node, ms) {
 }
 
 /**
+ * For a dialog with an exit of its own (an app's transition, not dialogOut):
+ * call it as the exit starts, from a transition that Svelte asks again each
+ * time (return a function). The dialog is closed at once and stays drawn for
+ * `ms` without taking touches, as dialogOut's do. Returns the transition's
+ * `tick`, which opens it again if it is wanted back before the exit ends.
+ * @param {HTMLElement} node
+ * @param {number} ms
+ * @returns {(t: number) => void}
+ */
+export function letGoOf(node, ms) {
+  letGo(node, ms);
+  return comeBack(node);
+}
+
+/**
  * The dialog wanted back before its exit ended (closed, then opened again at
  * once): Svelte stops the exit, lifts its `inert` and resets it to the start,
  * which is the one `tick(1)` that comes with `inert` off. It opens again.

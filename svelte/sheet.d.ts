@@ -10,5 +10,7 @@ export function dialogOut(node: HTMLElement): () => {
   tick?: (t: number, u: number) => void;
   css?: (t: number, u: number) => string;
 };
+/** For a dialog with its own exit: close it as the exit starts, kept drawn for `ms`; returns the transition's `tick`. */
+export function letGoOf(node: HTMLElement, ms: number): (t: number) => void;
 /** Close a dialog kept in the page, playing the `.closing` exit first. */
 export function closeDialog(dialog: HTMLDialogElement): Promise<void>;
