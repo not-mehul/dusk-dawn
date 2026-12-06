@@ -133,6 +133,8 @@ function letGo(node, ms) {
   if (!(node instanceof HTMLDialogElement) || !node.open || !canLinger()) return;
   node.style.setProperty('--dd-leave', `${ms}ms`);
   node.classList.add('leaving');
+  // Gone for screen readers at once, as it is for touches.
+  node.setAttribute('aria-hidden', 'true');
   node.close();
 }
 
@@ -146,6 +148,7 @@ function comeBack(node) {
   return (/** @type {number} */ t) => {
     if (t !== 1 || node.inert || !node.classList.contains('leaving')) return;
     node.classList.remove('leaving');
+    node.removeAttribute('aria-hidden');
     if (node instanceof HTMLDialogElement && !node.open) node.showModal();
   };
 }
