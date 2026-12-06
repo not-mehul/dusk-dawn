@@ -14,7 +14,8 @@ const THRESHOLD = 80;
 const docked = () => matchMedia('(max-width: 899px)').matches;
 
 /**
- * Svelte action on a `.sheet` dialog: `<dialog class="sheet" use:sheetDrag={{ onclose }}>`.
+ * Svelte action on a `.sheet` dialog: `<dialog class="sheet" use:sheetDrag={{ onclose }}>`,
+ * or on the card of a sheet drawn inside a <dialog>, whose `--sheet-dim` it sets too.
  * The grip is `.sheet-grip` if the sheet has one, else its `.sheet-handle` and `.sheet-head`.
  * @param {HTMLElement} dialog
  * @param {{ onclose: () => void }} params
@@ -25,12 +26,16 @@ export function sheetDrag(dialog, params) {
   let from = null;
   let dy = 0;
 
+  // The backdrop that follows: the dialog's, when the sheet is a card inside a <dialog>.
+  const dimmed = dialog.closest('dialog') ?? dialog;
   const set = (/** @type {number} */ px) => {
     dy = px;
     dialog.dataset.dragged = String(px);
     dialog.style.transform = px ? `translateY(${px}px)` : '';
-    if (px) dialog.style.setProperty('--sheet-dim', String(Math.max(0.35, 1 - px / 320)));
-    else dialog.style.removeProperty('--sheet-dim');
+    for (const el of new Set([dialog, dimmed])) {
+      if (px) el.style.setProperty('--sheet-dim', String(Math.max(0.35, 1 - px / 320)));
+      else el.style.removeProperty('--sheet-dim');
+    }
   };
   /** @param {PointerEvent} e */
   const down = (e) => {

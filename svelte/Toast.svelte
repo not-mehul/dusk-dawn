@@ -49,7 +49,11 @@
       } else if (layer.previousSibling !== home) {
         home.after(layer);
       }
-      liftOver(top?.matches('.sheet') ? (top.querySelector(':scope > .sheet-foot') ?? top) : null);
+      // Over a sheet, the toast rises above its foot (the committing buttons:
+      // `.sheet-foot`, or any element marked `data-sheet-foot`), or above the
+      // whole sheet when it has none; a dialog that fills the screen has no foot to clear.
+      const sheet = top?.matches('.sheet, .is-sheet') ? top : null;
+      liftOver(sheet ? (sheet.querySelector('.sheet-foot, [data-sheet-foot]') ?? (sheet.matches('.sheet') ? sheet : null)) : null);
     };
     const watch = new MutationObserver(place);
     watch.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });

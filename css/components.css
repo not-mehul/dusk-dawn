@@ -1332,6 +1332,10 @@ button {
   color: var(--text-body);
   animation: fade-in var(--spring-effects-slow-dur) var(--spring-effects-slow);
 }
+/* A sheet card pulled down inside it (sheetDrag): the tint lightens as it goes. */
+.modal-dialog[style*='--sheet-dim'] {
+  background: color-mix(in srgb, var(--modal-backdrop) calc(var(--sheet-dim, 1) * 100%), transparent);
+}
 .modal-dialog:not([open]) {
   display: none;
 }
@@ -2430,7 +2434,7 @@ button.step-seg:not(:disabled) {
 .sheet::backdrop {
   opacity: var(--sheet-dim, 1);
 }
-.sheet .is-grip {
+.is-grip {
   touch-action: none;
   cursor: grab;
 }

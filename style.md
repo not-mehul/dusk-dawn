@@ -567,7 +567,7 @@ One component in all apps, at the bottom centre above the safe area and the FAB.
 - **Celebration toast** (`kind: 'celebrate'`): for a found easter egg or a real milestone. A bright amber border and glow, and it pops in on the slow spatial spring with a slight turn. Use it rarely, or it stops meaning anything.
 - `role="status"`, or `role="alert"` for failures.
 - One at a time: a new toast replaces the current one.
-- **Never over a docked control.** Over an open sheet, `Toast` rises above the sheet's foot (`.sheet-foot`, its Save or Done) by itself, or above the whole sheet when it has no foot; no app calls anything for it. Anything else held at the bottom of the screen (an action bar, a tray) lifts the toast above itself with `liftToastAbove(el)` (or `use:liftToastAbove`), which sets `--toast-lift` on `<body>`. Several holders can lift at once; the toast rises by the largest.
+- **Never over a docked control.** Over an open sheet (`.sheet`, or a `<dialog>` drawn as one with `.is-sheet`), `Toast` rises above the sheet's foot (`.sheet-foot`, or whatever holds its Save or Done marked `data-sheet-foot`) while the foot is at the bottom of the screen, by itself; a `.sheet` with no foot is cleared whole. No app calls anything for it. Anything else held at the bottom of the screen (an action bar, a tray) lifts the toast above itself with `liftToastAbove(el)` (or `use:liftToastAbove`), which sets `--toast-lift` on `<body>`. Several holders can lift at once; the toast rises by the largest.
 - Always tappable, over a modal too. A modal `<dialog>` makes everything outside it inert, top-layer popovers included, so while one is open `Toast` keeps its regions inside the topmost modal, and puts them back in the page when it closes.
 
 ### 8.13 Notice banner
