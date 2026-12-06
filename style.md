@@ -466,7 +466,9 @@ The tab rail with a Lucide icon over each word, for an app's **top-level section
 - Error: border `--danger`, message below in `--danger` body small, `aria-describedby` to the message.
 - Never browser-default styling, and never a control that opens the system's own picker. Choices use `Select` (§8.6.1), clock times use `TimeField`, checkboxes use `.check` and sliders use `.range`. A bare `<select>`, `<input type="time">` or `<input type="date">` opens Android's Material picker, which belongs to neither theme.
 
-**Search field** (`.search-field`). Every search or filter box, in every app, is a `<label class="search-field">` around a 16px Lucide `search` icon and an `.input` of `type="search"`. The icon sits 0.875rem in from the left, in `--text-dim`, and ignores the pointer; the text starts 2.5rem in. The label carries a visually hidden name, and the placeholder names what is searched ("Title, author or #tag", "Search tasks"), not just "Filter…". Escape clears it. It is never a plain input with only a placeholder (Habitual, Rosetta).
+**Search field** (`.search-field`). Every search or filter box, in every app, is a `<label class="search-field">` around a 16px Lucide `search` icon and an `.input` of `type="search"`. The icon sits 0.875rem in from the left, in `--text-dim`, and ignores the pointer; the text starts 2.5rem in. The label carries a visually hidden name, and the placeholder names what is searched ("Title, author or #tag", "Search tasks"), not just "Filter…". It is never a plain input with only a placeholder (Habitual, Rosetta).
+
+**How search matches is the same everywhere** (`matchesQuery(query, ...fields)`): every word typed must appear, in any order, in any of the fields searched, ignoring case and accents, so "tart lemon" finds "Lemon tart" and "creme" finds "Crème brûlée". "/" anywhere (not while typing, not with a dialog open) jumps to the screen's search field, and Escape in it clears it (`use:searchKeys`).
 
 **Pickers** (Waymark). Date, time, month and zone fields are tappable fields shaped exactly like a text input (same height, border and padding) that open a picker modal. Calendars and clocks share one six-wide grid. A picker never changes a value unless the reader presses Choose. The clock is shared as `TimeField` (a `"HH:MM"` value, times shown in the reader's locale, its words passed in for other languages).
 
@@ -533,7 +535,7 @@ Use it for focused tasks and confirmations that need attention: pickers, confirm
 - Shadow: `0 30px 80px rgba(var(--shadow-rgb), calc(0.7 * var(--shadow-strength))), 0 0 80px rgba(var(--accent-amber-rgb), 0.18), inset 0 1px 0 rgba(var(--cream-rgb), 0.05)`.
 - Decorative 1px corner brackets in `rgba(amber, 0.5)`, inset 14px from the top-left and bottom-right with a soft inner corner. They belong to the **frame**: when a long modal scrolls they stay at its corners and the content passes under them, never with it. (They are drawn as background layers of the card, which a scroll container keeps still, so they never affect layout either.)
 - Header: optional eyebrow, then serif italic title, then the close icon button.
-- Entrance: fade plus `translateY(12px) scale(0.98)` to rest on the default spatial spring. Exit: 160ms fade.
+- Entrance: fade plus `translateY(12px) scale(0.98)` to rest on the default spatial spring. Exit: a 200ms ease-in fade, backdrop and all (`out:dialogOut` on the `<dialog>`, §8.11). It never just vanishes.
 - Dismiss with the close button, a backdrop tap, Escape or system back. On Android, the predictive back gesture shrinks it to 0.9 and fades to 0.7 under the finger.
 - Use the native `<dialog>` with `showModal()`, so focus trapping and `inert` come for free.
 
@@ -547,7 +549,9 @@ Use it for longer forms, filters and long lists on phones (§8.10). Settings is 
 - A 32×4px pill `--border` grab handle centred at the top.
 - Header row (`.sheet-head`): the serif italic title (`.sheet-title`) on the left, optional icon actions, and on the right the **close button**: an icon button with the Lucide `x` at 20px, labelled "Close" (`.sheet-close`), exactly as a modal closes. Never a "Close" text button. A form's Save is not in the header: it is the primary button in the sheet's footer (`.sheet-foot`) or its step flow (§8.7).
 - Bottom padding includes the safe-area inset.
-- Entrance: `translateY(100%)` to 0 on the calm spatial spring (a sheet is full width, so it never wobbles). Swipe down or system back dismisses it.
+- Entrance: `translateY(100%)` to 0 on the calm spatial spring (a sheet is full width, so it never wobbles).
+- **Swipe down to close** (`use:sheetDrag={{ onclose }}` on the `<dialog>`). The sheet follows the finger from its handle or header (`.sheet-grip` if it wraps both); past 80px, letting go closes it, and short of that it settles back on `--ease-settle`. While it is pulled the backdrop lightens (`--sheet-dim`, down to 0.35), so you can feel that letting go will close it. A handle is never drawn on a sheet that can't be dragged. Back, Escape, the X and a backdrop tap close it too.
+- **Exit**: it slides back down over 280ms, ease-in, from wherever a drag left it, as the backdrop clears (`out:dialogOut`). At 900px and up, and as a centred modal, it fades. Close the `<dialog>` in the component's teardown, after the exit, and turn its native `cancel` into the app's own close, so Escape plays the exit too. A dialog kept in the page uses `closeDialog(dialog)`. Under reduced motion it closes at once.
 - At 900px and up, a sheet becomes a modal.
 
 ### 8.12 Toast and undo
@@ -555,12 +559,15 @@ Use it for longer forms, filters and long lists on phones (§8.10). Settings is 
 One component in all apps, at the bottom centre above the safe area and the FAB.
 
 - `--modal-bg`, 1px `--border`, `--corner-lg`, padding `0.75rem 1.25rem`, body small text in `--text-body`. Max width `min(100% - 2rem, 480px)`.
-- An optional single action at the right, in the button label style in `--accent-amber`. Use "Undo" after any deletion that could be recreated.
+- An optional single action at the right, in the button label style in `--accent-amber`.
+- **Undo, not confirm.** Deleting or archiving the main thing of an app (an entry, a recipe, a document, a trip, a skill) happens at once, with Undo in the toast for its six seconds; the thing is held until the toast goes and only then removed for good. Archive stays a separate action. A confirm modal (§8.10) is only for what can't be held that way (wiping all data, replacing everything from a backup).
+- **The words**: the verb first, the thing's name in curly quotes, a full stop. "Deleted “Dune”." "Archived “Morning run”." "Deleted 3 entries." Use "Deleted" when it is gone, "Archived" when it is put away, and "Removed" only when the thing itself remains (a book taken off a shelf, a person off a trip).
+- **A half-filled form, closed**: if anything was typed (`draftChanged(initial, current)`), it is discarded with "Discarded your draft." and Undo, which reopens the form as it was left. Nothing typed, nothing said. A form that is a tab rather than a sheet (Ledger's entry form) keeps its draft instead.
 - Rises 24px from 0.9 scale on the default spatial spring. It stays 4 seconds, or 6 with an action, and pauses while touched.
 - **Celebration toast** (`kind: 'celebrate'`): for a found easter egg or a real milestone. A bright amber border and glow, and it pops in on the slow spatial spring with a slight turn. Use it rarely, or it stops meaning anything.
 - `role="status"`, or `role="alert"` for failures.
 - One at a time: a new toast replaces the current one.
-- **Never over a docked control.** Anything held at the bottom of the screen (a sheet, an action bar, a tray) lifts the toast above itself with `liftToastAbove(el)` (or `use:liftToastAbove`), which sets `--toast-lift` on `<body>`. Several holders can lift at once; the toast rises by the largest.
+- **Never over a docked control.** Over an open sheet, `Toast` rises above the sheet's foot (`.sheet-foot`, its Save or Done) by itself, or above the whole sheet when it has no foot; no app calls anything for it. Anything else held at the bottom of the screen (an action bar, a tray) lifts the toast above itself with `liftToastAbove(el)` (or `use:liftToastAbove`), which sets `--toast-lift` on `<body>`. Several holders can lift at once; the toast rises by the largest.
 - Always tappable, over a modal too. A modal `<dialog>` makes everything outside it inert, top-layer popovers included, so while one is open `Toast` keeps its regions inside the topmost modal, and puts them back in the page when it closes.
 
 ### 8.13 Notice banner
@@ -604,9 +611,9 @@ All three apps render share images (a city card, a year in review, a book, a tri
 
 The same structure in every app, on **its own screen**: the header's Settings gear (§8.8) opens a secondary screen with the compact header (`.screen-header`: back chevron and the title "Settings"), and the section tabs are hidden while it is open. Not a sheet, and not a tab of its own. Settings is long and some of its rows open screens of their own (People, Edit metrics), which a sheet cannot hold. Back returns to the section it was opened from.
 
-1. **Appearance**: theme (System, Dusk, Dawn segmented), language if available.
+1. **Appearance**: theme (System, Dusk, Dawn segmented), language if available, and **Haptics** (a switch row, on by default, in every app; §11.4).
 2. **App-specific**: metrics, categories, sources.
-3. **Your data**: backup now, automatic backups, export (CSV, JSON, Markdown, zip), import.
+3. **Your data**: backup now, automatic backups (a segmented control, always in the order **Daily · Weekly · Monthly · Off**), export (CSV, JSON, Markdown, zip), import, and restore (always through the restore preview, §8.27).
 4. **About**: version, licences, and a footnote in the italic-term pattern.
 
 Each group is a **section label, then one panel of settings rows** (an `<h2 class="t-section-label">` followed by a `<div class="panel settings-group">` of `.settings-row`s; Habitual, Waymark). Never a large serif heading inside the panel, and never rows loose on the page without a panel. Rows are hairline-divided. A row's control goes on the right, and a hint goes under the label. The theme row is a settings row with the System · Dusk · Dawn segmented control on its right; at large text it drops under the title (`.settings-row` wraps).
@@ -629,7 +636,7 @@ Material 3 Expressive's loading indicator (`LoadingIndicator`): one `--accent-am
 
 ### 8.21 Wavy progress
 
-Material 3 Expressive's wavy progress bar (`WavyProgress`): a 4px rounded stroke in `--accent-amber` that ripples as a sine wave while the work goes on, over a flat `--chart-track` track with a small gap. With a `value` it fills to that fraction; without one it is indeterminate and the whole bar ripples. At 100% it flattens and turns `--accent-sage`. Use it for imports, backups, binding a book, scanning a folder: anything with a known amount of work. Under reduced motion the wave is flat.
+Material 3 Expressive's wavy progress bar (`WavyProgress`): a 4px rounded stroke in `--accent-amber` that ripples as a sine wave while the work goes on, over a flat `--chart-track` track with a small gap. With a `value` it fills to that fraction; without one it is indeterminate and the whole bar ripples. At 100% it flattens and turns `--accent-sage`. Use it for imports, backups, restores, exports, syncs, binding a book, scanning a folder: anything that takes more than about a second. Under it, one line of words says how far ("Backing up · 5 of 12", in the hint style); when it ends, a toast says what was done ("Backed up 12 files."). Never only a greyed-out button, and never only a status line. Under reduced motion the wave is flat.
 
 ### 8.22 Docked action bar
 
@@ -654,6 +661,36 @@ Where a screen has more actions than its one header action (share, print, archiv
 - **Rows** (`.menu-list` of `.menu-row`) for settings and actions that open something or change the thing: a 20px icon in `--text-dim`, the title in body small `--text-heading`, an optional mono value in `--text-dim` (`.menu-row-value`, "On"), and a trailing `chevron-right` in `--text-faint`. At least 48px tall, hairline-divided. A destructive row (Delete, Remove) is `--danger`, icon and word (`.is-danger`), last, after a hairline.
 - Choosing an action closes the menu and does it, or opens the next screen, sheet or confirm in its place. Escape, a backdrop tap or system back closes it unchanged.
 - A long-press list of actions on a card, a selection's actions and a document's details all use the same rows.
+
+### 8.25 Press and hold
+
+Holding an item in a list (`use:hold={run}`, from Rosetta) starts selection mode where the list has bulk actions, or opens the item's action rows (§8.24) where it hasn't. One gesture, one feel, in every app:
+
+- 500ms of holding still. Moving more than 10px, or lifting early, leaves the tap alone.
+- While it builds, the item sinks to 0.95 (`.is-holding`, 500ms linear), so you can feel it coming; let go early and it springs back.
+- When it lands, a haptic tick (§11.4). The click that follows a hold is swallowed, so a hold never also opens the item.
+- A right click, the keyboard's menu key and Shift+F10 do the same, so it never depends on touch.
+- In selection mode a tap toggles an item, the screen header says how many are chosen, and Back or Escape leaves it.
+
+`longPress` (§11.3) is for easter eggs only: long, silent and unannounced.
+
+### 8.26 Reordering
+
+A list the reader orders by hand (BookShelf's queue, Ledger's metrics, Habitual's checklist) is reordered the same way everywhere (`use:reorder={{ onmove }}` on the list):
+
+- Each item has a **grip** at its start: a 44px button with the Lucide `grip-vertical` icon in `--text-faint` (`.dd-grip`), named for what it moves ("Move Dune"). Drag it and the item lifts (`.is-dragging`, a shadow) and follows the finger while the others make room on the fast spatial spring; the move is made once, on the drop.
+- Focus the grip and press ↑ or ↓ to move one place; focus stays on the moved item's grip.
+- Where there is room, up and down icon buttons (`chevron-up`, `chevron-down`) sit at the item's end too.
+- Each move is announced in a live region ("Dune moved to 2 of 5.").
+
+### 8.27 Restore preview
+
+Restoring a backup never changes anything until the reader has seen what it holds (`RestorePreview`, from Waymark's import and Habitual's restore), in a centred modal titled "Restore this backup?":
+
+- A line saying where and when it was made ("Made on this phone on 2 December at 14:03").
+- A table of what each holds, **This phone** beside **Backup**: the app's main counts (books, entries, recipes, documents, trips, skills) and its date range or totals.
+- Where the data can be merged, **Merge · Replace** as a full-width segmented control, Merge first and chosen. Merge adds what the backup has, takes its copy of anything both have, and keeps what only this phone has. Replace leaves only the backup's copy. A hint under the choice says which, in amber for Replace.
+- Cancel (muted) and the action, named for the choice: Merge (primary) or Replace (danger). After it, a toast says what changed ("Restored: 3 added, 43 already here.").
 
 ---
 
@@ -743,7 +780,12 @@ The older tokens stay for things that aren't springs:
 - **Press**: controls squish to `--press-scale` and morph their corners (§6.4) on `spatial-fast`, then spring back. Whole-card targets use `.dd-pressable` (0.98).
 - **Hover** (fine pointers only): colour shifts, plus `.dd-lift` on cards (3px up and a hair of tilt). Icons in buttons nudge; the FAB's plus turns.
 - **Arrive**: lists settle in one after another the first time they appear (`.dd-stagger`, 35ms apart, capped at twelve), never again when scrolling back or returning from the back stack.
-- **Leave**: 160ms fade, ease-in. Exits never bounce.
+- **Leave**: exits are ease-in and never bounce. A sheet slides back down (280ms), a modal fades (200ms), a toast drops and fades (160ms). Nothing that arrived with motion leaves without it (§8.10, §8.11).
+- **Tabs**: a tab's panel slides in 28px from the side its tab is on and fades up, on the calm spring (`use:axisStage={index}`, the shared axis); 16px for tabs inside a sheet (`.axis-small`).
+- **Deeper and back**: opening something slides the new screen in 48px from the right as the old one leaves to the left, and Back does the reverse (`navigate('forward' | 'back', update)`, View Transitions; the screen is `.dd-screen`). Switching top-level sections doesn't slide.
+- **Theme**: the new theme spreads in a circle from the switch that changed it (`reveal(from, change)`; `ThemeToggle` does it itself).
+- **A new item**: after adding to a list, it is scrolled into view and its frame lights amber and fades back (`showNew(el)`, `.dd-arrived`), unless the flow goes straight on into the new item.
+- **Hero numbers** count up the first time a stats screen opens (`use:countUp`, §8.15); never numbers in lists.
 - **Never loop for decoration** except the slow empty-state drift and the loading indicator.
 - Never animate on scroll. Never make anyone wait for an animation to finish before they can act.
 - `prefers-reduced-motion: reduce` sets every spatial spring to 0ms, effects to 100ms, removes every press scale, flourish, loop and celebration, and leaves only short opacity fades.
@@ -773,6 +815,22 @@ The package ships the toolkit; each app decides what to hide.
 - The About section lists how many have been found ("Easter eggs: 2 of 3 found"), never which.
 
 **Rules for eggs**: an egg never changes, hides or deletes data, never blocks the screen for more than its animation, never fires during a step flow, and always has a text equivalent for screen readers (its toast). Under reduced motion the toast still appears and the animation doesn't.
+
+**An idle companion** in every app (`IdleDock`): a small drawing of the app's subject that turns up after a while without input and leaves at the first touch (BookShelf's cat, Ledger's stamp, Mise's pot, Rosetta's and Waymark's compass, Habitual's sprout).
+
+### 11.4 Haptics
+
+Touch you can feel, on phones, from Rosetta (`feel.js`). Each app hands the package its platform's haptics once at start (`setFeel({ driver, enabled })`, Capacitor's `Haptics`; the web's `vibrate` otherwise) and the Haptics setting (§8.17), and calls `startFeel()`:
+
+- **Selection tick** (`selectTick`): every tab, switch and radio as it changes, from one listener. A choice already made doesn't tick again.
+- **Tick** (`tick`): a hold landing (§8.25), a task done, a step reached.
+- **Success** (`successTick`): a milestone. `celebrate()` plays it, so an app doesn't call it twice.
+
+Never on scroll, on typing, or on an error.
+
+### 11.5 Icon motion
+
+Icons answer a tap with a small motion of their own (from Rosetta): the gear turns, the bin's lid lifts, back nudges left, a tick draws itself, anything else gives a little press. One listener (`startIconMotion()`) plays the pressed control's icon; the motions are in `components.css`, keyed by the icon's **Lucide name** in `data-icon`, so each app's `Icon` sets `data-icon` to the Lucide name of what it draws. Each motion is under a second, springs to rest and never loops. None of it plays under reduced motion.
 
 ---
 
@@ -812,7 +870,8 @@ Every app ships as a Capacitor app for Android, and iOS where it has one.
 - **Touch targets** are at least 44×44px, with 8px between adjacent targets.
 - **No hover-only affordances.** Anything revealed on hover must also be reachable by tap and keyboard.
 - **No tap highlight.** Use `-webkit-tap-highlight-color: transparent`. The press state is the `--hover-bg` wash.
-- **Long press** opens selection mode in lists that support bulk edit (BookShelf). Nothing else uses long press.
+- **Long press** is `use:hold` (§8.25): selection mode in lists with bulk actions, or an item's action rows. On a FAB it may offer more ways to add (Rosetta). Nothing else uses long press.
+- **Choices are remembered.** A list's sort, view and filter mode, once chosen, are still chosen the next time the app opens (saved with the app's settings). A search or a one-off filter is not.
 - **Keyboards.** Use `inputmode` and `enterkeyhint` on every input. The focused field scrolls into view above the keyboard.
 - **Launch.** The splash and launcher backgrounds use `--bg-grad-mid` for the current theme, so there is no white flash. Set `data-theme` before first paint with an inline script in `index.html`.
 - **App icons** share one construction: the `--bg-grad-mid` Dusk square, a centred serif glyph or Lucide-style mark in `--accent-amber`, and a 1px amber hairline frame.
@@ -940,6 +999,19 @@ Every app answers a URL scheme named after itself, and hands work to a sibling t
 - Delight and easter eggs (§11.3): `celebrate`, `play`, `konami`, `secretTaps`, `longPress`, `countUp`, `createEggs`, the Expressive shape set (`SHAPES`, `shapeClipPath`), and `.dd-stagger`, `.dd-pressable`, `.dd-lift`.
 - Principle 6 changes from "nothing bounces" to springs, and principle 8 (leave something to find) is new.
 
+**Changed in 3.6.0 (from the suite's behaviour parity review)**
+
+After 3.5.0 made the apps look alike, their behaviour was compared: everything two apps do for the same job. One version is now the rule, and the package carries it.
+
+- Deleting the main thing is undone from the toast, never confirmed first, in every app; the toast's words put the verb first and the name in quotes (§8.12). A half-filled form closed is discarded with Undo (§8.12).
+- Press and hold is one gesture with feedback (`hold`, §8.25), and reordering is drag by a grip plus ↑ ↓ (`reorder`, §8.26).
+- Haptics in every app, with a switch in Settings (§11.4).
+- Sheets follow the finger down and dim the backdrop as they go (`sheetDrag`); sheets and modals leave with motion (`dialogOut`); a toast over a sheet rises above its foot by itself (§8.10 to §8.12).
+- Tabs slide on a shared axis, screens slide forward and back, the theme spreads from the tap, a new item lights up where it lands, and icons answer a tap (§11.2, §11.5).
+- One way to search: every word, any order, accents ignored; "/" and Escape (§8.6).
+- Long work shows the wavy progress with words, then a toast (§8.21). Automatic backups are Daily · Weekly · Monthly · Off everywhere, and every restore goes through the restore preview with Merge or Replace (§8.17, §8.27).
+- Sort and view choices are remembered between launches. Top-level tabs stick on a phone (§8.5). Every app has an idle companion (§11.3).
+
 **Changed in 3.5.0 (from the suite's UI consistency review)**
 
 The six apps were compared control by control. Where they had drifted apart, one version is now the rule for all of them, and the package carries it.
@@ -1051,6 +1123,11 @@ Everything in this document that can be code lives in one package, **`dusk-dawn`
 | `fonts/` | Fraunces, normal and italic, with its licence (§5.1) |
 | `LoadingIndicator`, `Select`, `Stepper`, `Switch`, `TabRail`, `ThemeToggle`, `TimeField`, `Toast`, `WavyProgress` | The Svelte components every app shares (§8.20, §8.6.1, §8.6, §8.18, §8.5, §8.9, §8.6, §8.12, §8.21), `liftToastAbove` for docked controls (§8.12), `fitSegments` for the full-width segmented control (§8.4), and `dismissOverlay` for Android back (§14) |
 | `eyebrowDate` | The header eyebrow's date, day first (§8.8), from `dusk-dawn` in components or `dusk-dawn/dates` in plain modules |
+| `RestorePreview` | The restore preview (§8.27) |
+| `hold`, `sheetDrag`, `dialogOut`, `closeDialog`, `reorder`, `draftChanged` | Press and hold (§8.25), swipe a sheet away and the dialog exit (§8.10, §8.11), reordering (§8.26), and whether a form has anything to discard (§8.12) |
+| `setFeel`, `startFeel`, `selectTick`, `tick`, `successTick` | Haptics (§11.4) |
+| `navigate`, `reveal`, `axisStage`, `showNew`, `startIconMotion`, `playIcon` | Screen and theme transitions, tab panels, new items and icon motion (§11.2, §11.5) |
+| `matchesQuery`, `foldText`, `queryWords`, `searchKeys` | How search matches, and its keys (§8.6) |
 | `celebrate`, `play`, `konami`, `secretTaps`, `longPress`, `countUp`, `createEggs`, `shapeClipPath`, `spring` | The Expressive helpers (§6.4, §11), from `dusk-dawn` in components or `dusk-dawn/expressive` in plain modules |
 | `dusk-dawn/places`, `dusk-dawn/places/vite` | The world gazetteer every app with a map uses (§18.4): about 320,000 places from GeoNames, the parser and search, and the Vite plugin that ships the file |
 | `dusk-dawn` command | `check` (contrast), `colours` (no literal colours in an app), `css` and `kotlin` (theme files for other targets) |
@@ -1060,7 +1137,7 @@ Components that depend on an app's own state, such as the modal's overlay stack,
 
 ### 18.2 Adopting it in a new app
 
-1. Install it at a tag: `npm install --save-dev github:not-mehul/dusk-dawn#v3.5.0`. Pin a tag, never a branch, so a design change reaches an app only when the app chooses to take it.
+1. Install it at a tag: `npm install --save-dev github:not-mehul/dusk-dawn#v3.6.0`. Pin a tag, never a branch, so a design change reaches an app only when the app chooses to take it.
 2. Import the two stylesheets first, before any of the app's own CSS:
 
    ```css

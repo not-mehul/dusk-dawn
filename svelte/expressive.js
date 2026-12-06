@@ -6,6 +6,8 @@
 // prefers-reduced-motion: a celebration becomes a no-op, a flourish does not
 // play, and the loading shape holds still.
 
+import { successTick } from './feel.js';
+
 /** True when the person has asked the system for less motion. */
 export function prefersReducedMotion() {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -177,10 +179,14 @@ function originPoint(origin) {
  * @param {string[]} [options.glyphs] text pieces (typographic ornaments, letters, numerals) mixed in
  * @param {number} [options.spread=1] how far it flies, 0.5 to 2
  * @param {number} [options.duration] ms; defaults to --dur-celebrate
+ * @param {boolean} [options.feel=true] play the success haptic (feel.js)
  * @returns {Promise<void>}
  */
 export function celebrate(options = {}) {
-  if (typeof document === 'undefined' || prefersReducedMotion()) return Promise.resolve();
+  if (typeof document === 'undefined') return Promise.resolve();
+  // A milestone is felt as well as seen (style.md §11.4), even with less motion.
+  if (options.feel !== false) successTick();
+  if (prefersReducedMotion()) return Promise.resolve();
   const {
     count = 60,
     colours = DEFAULT_COLOURS,

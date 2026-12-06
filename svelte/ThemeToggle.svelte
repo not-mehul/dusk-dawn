@@ -1,12 +1,16 @@
 <script lang="ts">
   // style.md §8.9. Shared by every Dusk & Dawn app through this package.
   // A binary switch between Dusk and Dawn. On "System" it shows whichever side
-  // the system is on, and tapping it picks the other.
+  // the system is on, and tapping it picks the other. The new theme spreads
+  // from the switch in a circle (transitions.js, reveal).
+  import { reveal } from './transitions.js';
+
   interface Props {
     /** True when the page is showing Dawn. */
     dawn: boolean;
     label: string;
-    ontoggle: () => void;
+    /** Applies the other theme. It runs inside the reveal, so it should change the page before it returns (or resolves). */
+    ontoggle: () => void | Promise<void>;
   }
 
   let { dawn, label, ontoggle }: Props = $props();
@@ -18,7 +22,7 @@
   role="switch"
   aria-label={label}
   aria-checked={dawn}
-  onclick={ontoggle}
+  onclick={(e) => void reveal(e.currentTarget, ontoggle)}
 >
   <span class="toggle-icon icon-moon" aria-hidden="true">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
